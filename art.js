@@ -32,11 +32,11 @@
   function wolf(s, mode) {
     const t = (s - 1) / 4, G = '#bcc1c9', GD = '#959ba6', W = '#fff', PK = '#f6b7c1';
     const hs = 1.14 - .14 * t, bs = .84 + .16 * t, drop = (1 - bs) * 88;
-    // big fluffy tail, scalloped like a cloud, with a white tip
-    const tail = P('M20 -16 C40 -12 58 -20 66 -36 C70 -32 77 -34 77 -41 C83 -41 87 -48 85 -54 C92 -58 92 -67 87 -71 C93 -79 89 -90 80 -92 C80 -101 71 -106 64 -101 C58 -106 49 -102 49 -95 C55 -84 55 -70 48 -57 C42 -47 31 -41 20 -38Z', G)
-      + P('M87 -71 C93 -79 89 -90 80 -92 C80 -101 71 -106 64 -101 C58 -106 49 -102 49 -95 C55 -93 60 -87 62 -80 C66 -84 71 -81 73 -77 C77 -81 83 -77 87 -71Z', W)
-      + line('M57 -55 q6 -4 8 -11 M47 -42 q7 -2 11 -9 M64 -40 q5 -3 7 -8', CINK, 1.6);
-    const back = `<g class="wag">${sized(tail, .98 + .3 * t, 20, -27)}</g>`;
+    // big bushy tail in the style of Eevee's: narrow at the hip, swelling into a large plume, white tip with a spiky starburst edge
+    const tail = P('M18 -30 C22 -22 24 -16 26 -12 C52 -16 74 -34 82 -58 L90 -62 L86 -70 L95 -78 L88 -84 L94 -96 L84 -98 L86 -110 L74 -106 L70 -118 L62 -106 L52 -112 L50 -100 C42 -88 38 -70 36 -56 C34 -44 28 -36 18 -30Z', G)
+      + P('M44.5 -86 L50 -79 L54 -89 L60 -81 L65 -91 L71 -82 L76 -92 L81 -83 L88 -84 L94 -96 L84 -98 L86 -110 L74 -106 L70 -118 L62 -106 L52 -112 L50 -100 C48 -96 46 -91 44.5 -86Z', W)
+      + line('M58 -50 q7 -6 9 -15 M47 -40 q6 -4 9 -11 M68 -60 q4 -4 5 -9', CINK, 1.6);
+    const back = `<g class="wag"><g transform="translate(12 2) rotate(14 22 -14)">${sized(tail, .9 + .26 * t, 22, -14)}</g></g>`;
     let body = mirror(E(-28, -16, 22, 17, G)) + P('M-32 -4 C-40 -40 -30 -86 0 -88 C30 -86 40 -40 32 -4Z', G);
     body += P('M-20 -84 C-24 -64 -18 -52 -12 -44 L-6 -52 L0 -40 L6 -52 L12 -44 C18 -52 24 -64 20 -84Z', W) + legs(G, W);
     let head = mirror(P('M-44 -136 C-50 -160 -48 -176 -40 -184 C-30 -176 -20 -164 -14 -150Z', G) + P('M-39 -146 C-43 -160 -42 -170 -38 -175 C-32 -169 -26 -160 -22 -152Z', PK, NS));

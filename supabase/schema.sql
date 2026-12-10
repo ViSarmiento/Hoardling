@@ -136,6 +136,7 @@ grant select, insert, delete on public.entries to authenticated;
 
 revoke execute on function public.create_hoard(text,text,text,numeric,text,text), public.join_hoard(text,text),
   public.new_code_for(uuid), public.is_member(uuid), public.is_owner(uuid), public.new_invite_code() from public, anon;
+revoke execute on function public.check_balance() from public, anon, authenticated;  -- runs only as the trigger
 grant execute on function public.create_hoard(text,text,text,numeric,text,text), public.join_hoard(text,text),
   public.new_code_for(uuid), public.is_member(uuid), public.is_owner(uuid) to authenticated;
 

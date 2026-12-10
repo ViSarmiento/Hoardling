@@ -1,7 +1,7 @@
 {
   "name": "Hoardling",
   "short_name": "Hoardling",
-  "description": "A shared savings jar with a pet that hatches and grows as you add coins.",
+  "description": "A shared savings jar with a pet that hatches and grows as you add coins. Goals, streaks, challenges and notifications for your whole party.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -9,14 +9,96 @@
   "orientation": "portrait",
   "background_color": "#f6efe4",
   "theme_color": "#f6efe4",
-  "categories": ["finance", "lifestyle", "games"],
+  "categories": [
+    "finance",
+    "lifestyle",
+    "games"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "screenshots": [
-    { "src": "icons/screenshot-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Your creature guarding the coin chest" },
-    { "src": "icons/screenshot-phone.png", "sizes": "540x1170", "type": "image/png", "form_factor": "narrow", "label": "Log coins and watch your pet grow" }
+    {
+      "src": "icons/screenshot-wide.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Your creature guarding the coin chest"
+    },
+    {
+      "src": "icons/screenshot-phone.png",
+      "sizes": "540x1170",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Log coins and watch your pet grow"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Add coins",
+      "short_name": "Add coins",
+      "description": "Log coins you dropped in the jar",
+      "url": "./?do=add&view=glance",
+      "icons": [
+        {
+          "src": "icons/sc-add.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Feed your pet",
+      "short_name": "Feed",
+      "url": "./?do=feed",
+      "icons": [
+        {
+          "src": "icons/sc-feed.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Goals and streak",
+      "short_name": "Goals",
+      "url": "./?tab=goals",
+      "icons": [
+        {
+          "src": "icons/sc-goals.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Stats",
+      "short_name": "Stats",
+      "url": "./?tab=stats",
+      "icons": [
+        {
+          "src": "icons/sc-stats.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

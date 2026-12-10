@@ -7,7 +7,7 @@
 
   const SP = {
     dragon: { t: 'Dragon', nm: 'Ember', st: ['Pearl egg', 'Wyrmling', 'Drakelet', 'Young dragon', 'Great dragon', 'Elder wyrm'], blurb: 'Sits on gold. Grows antlers, wings and a crown.' },
-    wolf: { t: 'Dire wolf', nm: 'Fenrick', st: ['Moonstone egg', 'Pup', 'Cub', 'Young wolf', 'Dire wolf', 'Frost alpha'], blurb: 'Loyal to the pack. Earns a scarf and a satchel.' },
+    wolf: { t: 'Dire wolf', nm: 'Fenrick', st: ['Moonstone egg', 'Pup', 'Cub', 'Young wolf', 'Dire wolf', 'Frost alpha'], blurb: 'Loyal to the pack. Grows a thick silver mane.' },
     phoenix: { t: 'Phoenix', nm: 'Cinder', st: ['Cinder egg', 'Chick', 'Fledgling', 'Firebird', 'Phoenix', 'Sunborn phoenix'], blurb: 'Born of embers. Grows wings of living flame.' }
   };
   const CUR = { PHP: { l: 'Philippine peso (₱)', c: [20, 50, 100, 500], g: 10000 }, USD: { l: 'US dollar ($)', c: [1, 5, 10, 20], g: 500 }, EUR: { l: 'Euro (€)', c: [1, 5, 10, 20], g: 500 }, GBP: { l: 'Pound (£)', c: [1, 5, 10, 20], g: 500 }, JPY: { l: 'Yen (¥)', c: [100, 500, 1000, 5000], g: 50000 }, GP: { l: 'Gold pieces (gp)', c: [10, 50, 100, 500], g: 1000 } };
@@ -19,6 +19,21 @@
     phoenix: { 4: ['My flames burn bright!', '*a happy trill that warms the room*'], 3: ['Warm embers, warm heart.', '*preens a glowing feather*'], 2: ['My fire flickers… a coin would help.', '*feathers dim to a low glow*'], 1: ['*dozing, embers turned down low*', '*a sleepy little peep*'], pet: ['*a warm trill*', '*tucks a wing over your hand*'] }
   };
   const MOOD = { 4: 'Overjoyed', 3: 'Content', 2: 'Peckish', 1: 'Sleepy' };
+  const REASONS = [['emergency', 'Emergency'], ['goal', 'Reached the goal'], ['bills', 'Bills'], ['treat', 'A treat'], ['oops', 'Oops'], ['other', 'Other']];
+  const REASON = Object.fromEntries(REASONS);
+  const EMOJIS = ['🎉', '💰', '🔥', '👏', '❤️', '😂'];
+  const TREAT = { dragon: '🍖', wolf: '🦴', phoenix: '🫐' };
+  const DENOMS = {
+    PHP: [[.25, '25¢', 'c'], [1, '₱1', 'c'], [5, '₱5', 'c'], [10, '₱10', 'c'], [20, '₱20', 'c'], [50, '₱50', 'b'], [100, '₱100', 'b'], [200, '₱200', 'b'], [500, '₱500', 'b'], [1000, '₱1000', 'b']],
+    USD: [[.01, '1¢', 'c'], [.05, '5¢', 'c'], [.1, '10¢', 'c'], [.25, '25¢', 'c'], [1, '$1', 'b'], [5, '$5', 'b'], [10, '$10', 'b'], [20, '$20', 'b'], [50, '$50', 'b'], [100, '$100', 'b']],
+    EUR: [[.01, '1c', 'c'], [.02, '2c', 'c'], [.05, '5c', 'c'], [.1, '10c', 'c'], [.2, '20c', 'c'], [.5, '50c', 'c'], [1, '€1', 'c'], [2, '€2', 'c'], [5, '€5', 'b'], [10, '€10', 'b'], [20, '€20', 'b'], [50, '€50', 'b']],
+    GBP: [[.01, '1p', 'c'], [.02, '2p', 'c'], [.05, '5p', 'c'], [.1, '10p', 'c'], [.2, '20p', 'c'], [.5, '50p', 'c'], [1, '£1', 'c'], [2, '£2', 'c'], [5, '£5', 'b'], [10, '£10', 'b'], [20, '£20', 'b'], [50, '£50', 'b']],
+    JPY: [[1, '¥1', 'c'], [5, '¥5', 'c'], [10, '¥10', 'c'], [50, '¥50', 'c'], [100, '¥100', 'c'], [500, '¥500', 'c'], [1000, '¥1000', 'b'], [5000, '¥5000', 'b'], [10000, '¥10000', 'b']],
+    GP: [[1, '1 gp', 'c'], [5, '5 gp', 'c'], [10, '10 gp', 'c'], [50, '50 gp', 'c'], [100, '100 gp', 'b']]
+  };
+  const H = 3600e3, DAY = 864e5;
+  const dayKey = t => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+  const ago = iso => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
 
   const S = { store: null, uid: null, hoards: [], id: null, data: null, dir: 1, tab: 'ledger', filter: 'all', shown: 30, unsub: null, stageSeen: {}, species: 'dragon', sky: null };
 
@@ -46,8 +61,35 @@
       else out -= e.amount;
     }
     const f = xp / goal; let st = 0; T.forEach((t, i) => { if (f >= t) st = i; });
-    let mood = 2; if (last) { const d = (Date.now() - last) / 864e5; mood = d < 2 ? 4 : d < 5 ? 3 : d < 10 ? 2 : 1; }
-    return { xp, bal, out, f, st, goal, last, lastBy, per, mood };
+    const sk = streaks(entries), now = Date.now();
+    const fedAgo = hoard.fed_at ? now - Date.parse(hoard.fed_at) : Infinity, playAgo = hoard.played_at ? now - Date.parse(hoard.played_at) : Infinity;
+    const hungry = fedAgo > 36 * H;
+    // mood: how recently coins came in, plus food, play and a running streak
+    let mood = 2;
+    if (last) {
+      const d = (now - last) / DAY;
+      mood = d < 2 ? 4 : d < 5 ? 3 : d < 10 ? 2 : 1;
+      if (mood > 1) mood = clamp(mood + (playAgo < 24 * H ? 1 : 0) + (sk.party >= 3 ? 1 : 0) - (hungry ? 1 : 0), 2, 4);
+    } else if (fedAgo < 24 * H || playAgo < 24 * H) mood = 3;
+    return { xp, bal, out, f, st, goal, last, lastBy, per, mood, hungry, fedAgo, playAgo, streak: sk };
+  }
+
+  // days in a row (local time) with at least one deposit; still alive if the last one was today or yesterday
+  function runOf(days) {
+    const set = new Set(days); let n = 0, d = new Date(); d.setHours(12, 0, 0, 0);
+    if (!set.has(dayKey(d))) d = new Date(d - DAY);
+    while (set.has(dayKey(d))) { n++; d = new Date(d - DAY); }
+    return n;
+  }
+  function bestRun(days) {
+    const list = [...new Set(days)].sort((a, b) => a - b).map(k => new Date(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100, 12).getTime());
+    let best = 0, cur = 0, prev = null;
+    for (const t of list) { cur = prev && Math.round((t - prev) / DAY) === 1 ? cur + 1 : 1; best = Math.max(best, cur); prev = t; }
+    return best;
+  }
+  function streaks(entries) {
+    const ins = entries.filter(e => e.amount > 0), all = ins.map(e => dayKey(Date.parse(e.created_at))), mine = ins.filter(e => e.user_id === S.uid).map(e => dayKey(Date.parse(e.created_at)));
+    return { party: runOf(all), mine: runOf(mine), best: bestRun(all), today: all.includes(dayKey(Date.now())) };
   }
 
   /* ---------- toast + modal ---------- */
@@ -57,15 +99,28 @@
     $('tUndo').onclick = async () => { $('toast').hidden = true; try { await undo(); } catch (e) { toast(e.message); } };
     $('toast').hidden = false; clearTimeout(tT); tT = setTimeout(() => { $('toast').hidden = true; }, 6000);
   }
+  const modalQ = [];
+  function showModal(m) { modalQ.push(m); if (modalQ.length === 1) nextModal(); }
+  function nextModal() {
+    const m = modalQ[0]; if (!m) return;
+    setTimeout(() => {
+      $('lSvg').setAttribute('viewBox', m.box); $('lSvg').innerHTML = m.svg; $('lH').textContent = m.h; $('lP').textContent = m.p; $('lOk').textContent = m.ok || 'Huzzah!';
+      $('confetti').innerHTML = m.confetti ? Array.from({ length: 28 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 7) * 120}ms;background:${['#e9a93a', '#ffd966', '#e0533b', '#5aa469', '#3f8fbf'][i % 5]}"></i>`).join('') : '';
+      $('lvl').hidden = false; $('lOk').focus(); if (m.sound) SFX[m.sound]();
+    }, m.delay || 0);
+  }
   function grewModal(from, to, byOther) {
     const sp = S.data.hoard.species, st = SP[sp].st, pet = S.data.hoard.pet_name;
-    $('lSvg').setAttribute('viewBox', '-125 -222 250 232');
-    $('lSvg').innerHTML = Art.creature(sp, to, 'happy');
-    $('lH').textContent = from === 0 ? 'The egg hatched!' : `${pet} grew!`;
-    $('lP').textContent = (from === 0 ? `Meet ${pet} the ${st[to]}.` : `${pet} is now ${an(st[to])}.`) + (byOther ? ` Thanks to ${byOther}’s coins.` : '');
-    setTimeout(() => { $('lvl').hidden = false; $('lOk').focus(); }, from === 0 ? 1700 : 500);
+    showModal({ box: '-125 -222 250 232', svg: Art.creature(sp, to, 'happy'), h: from === 0 ? 'The egg hatched!' : `${pet} grew!`,
+      p: (from === 0 ? `Meet ${pet} the ${st[to]}.` : `${pet} is now ${an(st[to])}.`) + (byOther ? ` Thanks to ${byOther}’s coins.` : ''),
+      delay: from === 0 ? 1700 : 500, sound: from === 0 ? 'crack' : 'chirp', confetti: to === 5 });
   }
-  $('lOk').onclick = () => { $('lvl').hidden = true; };
+  function goalModal() {
+    const h = S.data.hoard, c = calc();
+    showModal({ box: '-125 -222 250 232', svg: c.st ? Art.creature(h.species, c.st, 'happy') : Art.egg(h.species, 1), h: 'Goal reached!',
+      p: `${h.goal_name ? h.goal_name + ': ' : ''}${fmt(c.bal)} is in the jar. ${h.pet_name} is doing a happy dance.`, delay: 900, sound: 'fanfare', confetti: true, ok: 'We did it!' });
+  }
+  $('lOk').onclick = () => { $('lvl').hidden = true; modalQ.shift(); nextModal(); };
 
   /* ---------- scene ---------- */
   const CHEST_EGG = 235, NEST_X = 430, CHEST_X = 330, creatureX = k => 100 + 72 * k;
@@ -84,13 +139,18 @@
     nest.innerHTML = `<g transform="translate(${NEST_X} 414)">${Art.nest()}<g transform="translate(0 -4) scale(1.25)"><g class="bob egg">${Art.egg(sp, clamp(c.f / .05, 0, 1))}</g></g></g>`;
     nest.style.opacity = c.st === 0 ? 1 : 0; nest.style.pointerEvents = c.st === 0 ? '' : 'none';
     $('chestG').style.transform = `translate(${c.st === 0 ? CHEST_EGG : CHEST_X}px, 414px)`;
-    $('chestIn').innerHTML = Art.chest(c.bal / c.goal);
+    $('chestIn').innerHTML = Art.chest(c.bal / c.goal) + goalBanner(c);
     if (c.st > 0) {
       const k = K[c.st], pop = animate === 'hatch' ? ' class="pop" style="animation-delay:1.1s;transform-box:fill-box;transform-origin:50% 100%"' : '';
       $('cBack').innerHTML = `<g${pop}><g transform="translate(${creatureX(k).toFixed(1)} -6) scale(${k})"><g class="bob">${Art.creature(sp, c.st, mode)}</g>${mode === 'sleep' ? '<text class="zzz" x="62" y="-196">z Z</text>' : ''}</g></g>`;
       $('cBack').setAttribute('aria-label', `Pet ${h.pet_name}`);
     } else $('cBack').innerHTML = '';
     if (!animate) requestAnimationFrame(() => requestAnimationFrame(() => scene.classList.remove('still')));
+  }
+  function goalBanner(c) {
+    const h = S.data.hoard, p = clamp(c.bal / c.goal, 0, 1), label = h.goal_name || 'Savings goal';
+    const txt = esc(label.length > 16 ? label.slice(0, 15) + '…' : label);
+    return `<g transform="translate(9 12)"><rect x="-68" y="0" width="136" height="36" rx="9" fill="#fffaf3" stroke="#3d2a1f" stroke-width="2.5"/><text x="0" y="14" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="11.5" fill="#3d2a1f">${txt} · ${Math.floor(p * 100)}%</text><rect x="-56" y="20" width="112" height="9" rx="4.5" fill="#efe4d4" stroke="#3d2a1f" stroke-width="1.5"/>${p > 0 ? `<rect x="-56" y="20" width="${Math.max(9, 112 * p).toFixed(1)}" height="9" rx="4.5" fill="${p >= 1 ? '#5aa469' : '#e9a93a'}" stroke="#3d2a1f" stroke-width="1.5"/>` : ''}</g>`;
   }
   function hop() { document.querySelectorAll('#scene .bob').forEach(b => { b.classList.remove('hop'); void b.getBoundingClientRect(); b.classList.add('hop'); setTimeout(() => b.classList.remove('hop'), 650); }); }
   function coinDrop() {
@@ -138,9 +198,18 @@
     $('petName').textContent = h.pet_name;
     $('petStage').textContent = `${info.st[c.st]} · ${h.name}`;
     $('moodHearts').innerHTML = c.st ? [1, 2, 3, 4].map(i => heart(i <= c.mood)).join('') : '';
-    $('moodTxt').textContent = c.st ? MOOD[c.mood] : 'Keeping warm';
+    $('moodTxt').textContent = c.st ? (c.hungry && c.mood <= 2 ? 'Hungry' : MOOD[c.mood]) : 'Keeping warm';
     if (!opts.keepSay) $('say').textContent = opts.say || line(c);
     $('bal').textContent = fmt(Math.max(0, c.bal));
+    const gp = Math.floor(clamp(c.bal / c.goal, 0, 1) * 100);
+    $('goalLine').textContent = `${h.goal_name ? 'Saving for ' + h.goal_name : 'Goal'}: ${fmt(c.goal)} · ${gp}% there`;
+    $('feedTxt').textContent = c.fedAgo < 4 * H ? 'Full' : c.hungry ? 'Hungry!' : h.fed_at ? ago(h.fed_at) : 'Not yet';
+    $('playTxt').textContent = c.playAgo < 2 * H ? 'Tired' : h.played_at ? ago(h.played_at) : 'Not yet';
+    $('feedBtn').classList.toggle('want', c.hungry); $('feedBtn').classList.toggle('rest', c.fedAgo < 4 * H);
+    $('playBtn').classList.toggle('rest', c.playAgo < 2 * H);
+    $('streakChip').textContent = c.streak.party ? `🔥 ${c.streak.party}` : '';
+    $('streakChip').title = c.streak.party ? `${c.streak.party}-day streak${c.streak.today ? '' : ' (add today to keep it)'}` : '';
+    $('streakChip').classList.toggle('cold', c.streak.party > 0 && !c.streak.today);
     $('barF').style.width = clamp(c.f, 0, 1) * 100 + '%';
     $('bar').querySelectorAll('b').forEach(b => b.remove());
     T.slice(1, 5).forEach(t => { const b = document.createElement('b'); b.style.left = t * 100 + '%'; $('bar').appendChild(b); });
@@ -149,22 +218,30 @@
     $('chips').innerHTML = CUR[h.currency].c.map(v => `<button type="button" data-v="${v}">+${esc(fmt(v))}</button>`).join('');
     $('dIn').setAttribute('aria-pressed', S.dir > 0); $('dOut').setAttribute('aria-pressed', S.dir < 0);
     $('go').textContent = S.dir > 0 ? 'Feed the hoard' : 'Take coins out'; $('go').className = 'cta' + (S.dir < 0 ? ' out' : '');
-    renderTabs(); renderLedger(c); renderParty(c); renderBestiary(c); renderSettings();
+    $('reasons').hidden = S.dir > 0;
+    $('reasons').innerHTML = '<span class="lbl">Why?</span>' + REASONS.map(([k, l]) => `<button type="button" data-r="${k}" aria-pressed="${S.reason === k}">${l}</button>`).join('');
+    renderTabs(); renderLedger(c); renderParty(c); renderGoals(c); if (S.tab === 'stats') renderStats(); renderBestiary(c); renderSettings();
     // switcher
-    $('hoardPick').hidden = false;
+    $('hoardPick').hidden = false; $('newJarBtn').hidden = false;
     $('hoardSel').innerHTML = S.hoards.map(x => `<option value="${esc(x.id)}"${x.id === S.id ? ' selected' : ''}>${esc(x.pet_name)} · ${esc(x.name)}</option>`).join('') + '<option value="__new">Start or join another…</option>';
   }
   function renderTabs() {
     document.querySelectorAll('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
-    ['ledger', 'party', 'bestiary', 'settings'].forEach(t => { $('p-' + t).hidden = t !== S.tab; });
+    ['ledger', 'party', 'goals', 'stats', 'bestiary', 'settings'].forEach(t => { $('p-' + t).hidden = t !== S.tab; });
   }
   const owner = () => S.data.hoard.created_by === S.uid;
   function renderLedger() {
     const all = S.data.entries.filter(e => S.filter === 'all' || e.user_id === S.uid), rows = all.slice(0, S.shown);
     $('fAll').setAttribute('aria-pressed', S.filter === 'all'); $('fMine').setAttribute('aria-pressed', S.filter === 'mine');
+    const reacts = {}, notes = {};
+    S.data.reactions.forEach(r => { ((reacts[r.entry_id] = reacts[r.entry_id] || {})[r.emoji] = reacts[r.entry_id][r.emoji] || []).push(r.user_id); });
+    S.data.comments.forEach(c => { (notes[c.entry_id] = notes[c.entry_id] || []).push(c); });
     $('ledger').innerHTML = rows.length ? rows.map(e => {
-      const n = nameOf(e.user_id), can = e.user_id === S.uid || owner();
-      return `<div class="le"><span class="av" style="background:${colorOf(e.user_id)}">${esc(n[0] || '?')}</span><div><b>${esc(e.note || (e.amount > 0 ? 'Coins in' : 'Coins out'))}</b><small>${esc(e.user_id === S.uid ? 'You' : n)} · ${esc(dateTxt(e.created_at))}</small></div><span class="a${e.amount < 0 ? ' o' : ''}">${e.amount > 0 ? '+' : '−'}${esc(fmt(Math.abs(e.amount)))}</span>${can ? `<button type="button" class="x" data-del="${esc(e.id)}" aria-label="Remove entry">×</button>` : '<span></span>'}</div>`;
+      const n = nameOf(e.user_id), can = e.user_id === S.uid || owner(), rx = reacts[e.id] || {}, cm = notes[e.id] || [], open = S.openEntry === e.id;
+      const tag = e.amount < 0 && e.tag ? `<span class="rtag">${esc(REASON[e.tag] || e.tag)}</span>` : '';
+      const pills = Object.entries(rx).map(([em, us]) => `<button type="button" class="rx${us.includes(S.uid) ? ' on' : ''}" data-rx="${esc(e.id)}" data-em="${em}" title="${esc(us.map(u => u === S.uid ? 'You' : nameOf(u)).join(', '))}">${em} ${us.length}</button>`).join('');
+      const thread = open ? `<div class="thread"><div class="pick">${EMOJIS.map(em => `<button type="button" data-rx="${esc(e.id)}" data-em="${em}" aria-label="React ${em}" aria-pressed="${!!(rx[em] && rx[em].includes(S.uid))}">${em}</button>`).join('')}</div>${cm.map(c => `<div class="cm"><span class="av sm" style="background:${colorOf(c.user_id)}">${esc(nameOf(c.user_id)[0] || '?')}</span><p><b>${esc(c.user_id === S.uid ? 'You' : nameOf(c.user_id))}</b> ${esc(c.body)} <small>${esc(ago(c.created_at))}</small></p>${c.user_id === S.uid || owner() ? `<button type="button" class="x sm" data-dc="${esc(c.id)}" aria-label="Delete comment">×</button>` : ''}</div>`).join('')}<form class="inline cmf" data-cf="${esc(e.id)}"><input class="in" maxlength="120" placeholder="Say something nice…" aria-label="Comment" required><button class="btn">Send</button></form></div>` : '';
+      return `<div class="le${open ? ' open' : ''}"><span class="av" style="background:${colorOf(e.user_id)}">${esc(n[0] || '?')}</span><div><b>${esc(e.note || (e.amount > 0 ? 'Coins in' : 'Coins out'))}</b><small>${esc(e.user_id === S.uid ? 'You' : n)} · ${esc(dateTxt(e.created_at))}</small>${tag}</div><span class="a${e.amount < 0 ? ' o' : ''}">${e.amount > 0 ? '+' : '−'}${esc(fmt(Math.abs(e.amount)))}</span>${can ? `<button type="button" class="x" data-del="${esc(e.id)}" aria-label="Remove entry">×</button>` : '<span></span>'}<div class="social">${pills}<button type="button" class="rx add" data-open="${esc(e.id)}" aria-expanded="${open}">${cm.length ? '💬 ' + cm.length : '💬 ☺'}</button></div>${thread}</div>`;
     }).join('') : `<p class="empty">${S.filter === 'mine' ? 'You haven’t logged any coins yet.' : 'No coins logged yet. Drop some in the jar, then record them above.'}</p>`;
     $('more').hidden = all.length <= S.shown;
   }
@@ -172,11 +249,20 @@
     const ms = [...S.data.members], tot = c.xp || 1;
     const ids = new Set(ms.map(m => m.user_id)); Object.keys(c.per).forEach(u => { if (!ids.has(u)) ms.push({ user_id: u, display_name: 'Former member', role: 'gone' }); });
     ms.sort((a, b) => (c.per[b.user_id] || 0) - (c.per[a.user_id] || 0));
+    const h = S.data.hoard, sp = splitNow();
     $('board').innerHTML = ms.map(m => {
       const v = c.per[m.user_id] || 0, me = m.user_id === S.uid, col = colorOf(m.user_id);
       const rm = owner() && !me && m.role === 'member' ? `<button type="button" class="x" data-rm="${esc(m.user_id)}" aria-label="Remove ${esc(m.display_name)}">×</button>` : '';
-      return `<div class="pm"><span class="av" style="background:${col}">${esc(m.display_name[0] || '?')}</span><div><span class="nm">${esc(m.display_name)}</span>${me ? '<span class="tag">you</span>' : ''}${m.role === 'owner' ? '<span class="tag">owner</span>' : ''}</div><span class="end"><span class="amtv">${esc(fmt(v))} · ${Math.round(v / tot * 100)}%</span>${rm}</span><div class="track"><i style="width:${(v / tot * 100).toFixed(1)}%;background:${col}"></i></div></div>`;
+      let share = '';
+      if (sp && m.role !== 'gone') {
+        const got = sp.per[m.user_id] || 0, done = got >= h.split_amount, onTrack = got >= h.split_amount * sp.frac;
+        share = `<p class="share ${done ? 'done' : onTrack ? 'ok' : 'behind'}">${esc(fmt(got))} of ${esc(fmt(h.split_amount))} this ${h.split_period} · ${done ? '✓ Done' : onTrack ? 'On track' : 'Behind'}</p>`;
+      }
+      return `<div class="pm"><span class="av" style="background:${col}">${esc(m.display_name[0] || '?')}</span><div><span class="nm">${esc(m.display_name)}</span>${me ? '<span class="tag">you</span>' : ''}${m.role === 'owner' ? '<span class="tag">owner</span>' : ''}</div><span class="end"><span class="amtv">${esc(fmt(v))} · ${Math.round(v / tot * 100)}%</span>${rm}</span><div class="track"><i style="width:${(v / tot * 100).toFixed(1)}%;background:${col}"></i></div>${share}</div>`;
     }).join('') + `<p class="small">Taken out so far: ${esc(fmt(c.out))}</p>`;
+    $('splitBox').innerHTML = `<h3>Contribution split</h3>` + (h.split_on && h.split_amount
+      ? `<p class="small">Everyone adds <b>${esc(fmt(h.split_amount))}</b> a ${esc(h.split_period)}. ${sp ? `${sp.left} day${sp.left === 1 ? '' : 's'} left in this ${esc(h.split_period)}.` : ''}</p><div class="row-btns"><button class="btn" type="button" id="splitEdit">Change</button><button class="ghost" type="button" id="splitOff">Turn off</button></div>`
+      : `<p class="small">Off: everyone adds what they can.</p><div class="row-btns"><button class="btn" type="button" id="splitEdit">Set up a split</button></div>`);
     $('invCode').textContent = S.data.hoard.invite_code;
     const demo = S.store.mode === 'demo';
     $('invHint').textContent = demo ? 'Invites work once the app is connected to Supabase. This is the code your friends would type:' : 'Friends open the app, choose “Join with a code” and type this:';
@@ -195,12 +281,355 @@
       $('sCur').innerHTML = Object.entries(CUR).map(([k, o]) => `<option value="${k}"${k === h.currency ? ' selected' : ''}>${o.l}</option>`).join('');
     }
     $('leave').textContent = owner() ? 'Delete this hoard for everyone' : 'Leave this hoard';
+    $('sfxSwitch').checked = SFX.on; $('bgmSwitch2').checked = BGM.want;
     const st = S.store;
     if (st.mode === 'demo') $('acct').innerHTML = '<p class="small">Demo mode: saved in this browser only. Connect Supabase (README, step 1) to share hoards and keep them across devices.</p>';
     else if (st.isGuest()) $('acct').innerHTML = `<p class="small">You’re using a guest account tied to this device. Add your email to keep your hoards if you switch phones.</p><form class="inline" id="linkF" style="margin-top:10px"><input class="in" id="linkEmail" type="email" placeholder="you@example.com" required aria-label="Email"><button class="btn">Save account</button></form><p class="small" style="margin-top:12px">Already saved an account on another device?</p><form class="inline" id="signF" style="margin-top:6px"><input class="in" id="signEmail" type="email" placeholder="you@example.com" required aria-label="Email to sign in"><button class="btn">Email me a link</button></form>`;
     else $('acct').innerHTML = `<p class="small">Signed in as <b>${esc(st.email())}</b>.</p><div class="row-btns"><button class="ghost" id="signOut" type="button">Sign out</button></div>`;
     $('installBox').innerHTML = S.installEvt ? '<div class="row-btns"><button class="btn" id="install2" type="button">Install the app</button></div>' : (matchMedia('(display-mode: standalone)').matches ? '<p class="small" style="margin-top:14px">Running as an installed app.</p>' : '<p class="small" style="margin-top:14px">To install: on Android or desktop Chrome, use the menu’s “Install app”. On iPhone, tap Share, then “Add to Home Screen”.</p>');
   }
+
+  /* ---------- contribution split ---------- */
+  function periodStart(kind, t = new Date()) {
+    const d = new Date(t); d.setHours(0, 0, 0, 0);
+    if (kind === 'week') { const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); } else d.setDate(1);
+    return d;
+  }
+  function splitNow() {
+    const h = S.data.hoard; if (!h.split_on || !h.split_amount) return null;
+    const a = periodStart(h.split_period), b = new Date(a); h.split_period === 'week' ? b.setDate(b.getDate() + 7) : b.setMonth(b.getMonth() + 1);
+    const per = {}; S.data.entries.forEach(e => { const t = Date.parse(e.created_at); if (e.amount > 0 && t >= a && t < b) per[e.user_id] = (per[e.user_id] || 0) + e.amount; });
+    return { per, frac: clamp((Date.now() - a) / (b - a), 0, 1), left: Math.max(1, Math.ceil((b - Date.now()) / DAY)) };
+  }
+  function openSplit(mode) {
+    const h = S.data.hoard; S.splitMode = mode;
+    $('splitF').querySelector('h2').textContent = mode === 'prompt' ? 'Split the saving?' : 'Contribution split';
+    $('splitF').querySelector('p').textContent = mode === 'prompt' ? 'Your party has grown. Do you want everyone to chip in the same amount? Hoardling shows who’s on track and reminds people near the end of each period.' : 'Everyone chips in the same amount each week or month.';
+    $('spNo').textContent = mode === 'prompt' ? 'No thanks' : 'Cancel';
+    $('spAmt').value = h.split_amount || Math.max(1, Math.round(h.goal / 10 / Math.max(2, S.data.members.length)));
+    $('spPer').value = h.split_period || 'month';
+    $('splitM').hidden = false; $('spAmt').focus();
+  }
+  $('splitF').onsubmit = async e => {
+    e.preventDefault(); const v = parseFloat($('spAmt').value); if (!(v > 0)) return;
+    $('splitM').hidden = true;
+    try { await S.store.updateHoard(S.id, { split_asked: true, split_on: true, split_amount: Math.round(v * 100) / 100, split_period: $('spPer').value }); S.store.notify(S.id, 'split'); await refresh({ keepSay: true }); toast('Split saved. Everyone can see their share on the Party tab.'); } catch (er) { toast(er.message); }
+  };
+  $('spNo').onclick = async () => {
+    $('splitM').hidden = true;
+    if (S.splitMode === 'prompt') { try { await S.store.updateHoard(S.id, { split_asked: true }); await refresh({ keepSay: true }); } catch (er) { toast(er.message); } }
+  };
+  function maybeAskSplit() {
+    const h = S.data.hoard;
+    if (!h.split_asked && S.data.members.length >= 2 && !S.splitAskedOnce && $('lvl').hidden) { S.splitAskedOnce = true; setTimeout(() => S.data && !S.data.hoard.split_asked && openSplit('prompt'), 900); }
+  }
+
+  /* ---------- goals, streaks, challenges, badges ---------- */
+  const CH_BASE = { PHP: 20, USD: 1, EUR: 1, GBP: 1, JPY: 100, GP: 1 };
+  function challengeState() {
+    const h = S.data.hoard; if (!h.challenge || !h.challenge_start || !h.challenge_amount) return null;
+    const weekly = h.challenge === '52week', n = weekly ? 52 : 30, len = weekly ? 7 : 1;
+    const [y, m, d] = h.challenge_start.split('-').map(Number), start = new Date(y, m - 1, d);
+    const at = i => { const x = new Date(start); x.setDate(x.getDate() + i * len); return x; };
+    const sums = new Array(n).fill(0);
+    S.data.entries.forEach(e => { if (e.amount <= 0) return; const t = new Date(e.created_at); const i = Math.floor(Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - start) / DAY) / len); if (i >= 0 && i < n) sums[i] += e.amount; });
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const now = Math.floor(Math.round((today - start) / DAY) / len);
+    const cells = sums.map((v, i) => { const target = weekly ? (i + 1) * h.challenge_amount : h.challenge_amount; return { i, v, target, done: v >= target - .001, state: v >= target - .001 ? 'done' : i < now ? 'missed' : i === now ? 'now' : 'later', from: at(i) }; });
+    const total = cells.reduce((a, c) => a + c.target, 0);
+    return { weekly, n, cells, now, done: cells.filter(c => c.done).length, total, over: now >= n, complete: cells.every(c => c.done) };
+  }
+  function badges(c) {
+    const h = S.data.hoard, mine = S.data.entries.filter(e => e.user_id === S.uid && e.amount > 0).length, unit = CUR[h.currency].g / 10, ch = challengeState();
+    const list = [
+      ['first', '🪙', 'First coin', 'Drop the first coin in the jar', c.xp > 0],
+      ['hatch', '🐣', 'Hatched', `${h.pet_name} came out of the egg`, c.st >= 1],
+      ['grown', '👑', 'Fully grown', `${h.pet_name} reached the final form`, c.st >= 5],
+      ['m1', '💰', `${fmt(unit)} hoard`, `Add ${fmt(unit)} in total`, c.xp >= unit],
+      ['m2', '💎', `${fmt(unit * 5)} hoard`, `Add ${fmt(unit * 5)} in total`, c.xp >= unit * 5],
+      ['m3', '🏰', `${fmt(unit * 10)} hoard`, `Add ${fmt(unit * 10)} in total`, c.xp >= unit * 10],
+      ['goal', '🏆', 'Goal reached', 'Have the whole goal in the jar at once', c.bal >= c.goal || !!S.goalHit],
+      ['s3', '🔥', '3-day streak', 'Add coins 3 days in a row', c.streak.best >= 3],
+      ['s7', '☄️', '7-day streak', 'Add coins 7 days in a row', c.streak.best >= 7],
+      ['s30', '🌋', '30-day streak', 'Add coins 30 days in a row', c.streak.best >= 30],
+      ['chal', '📅', 'Challenger', 'Finish a savings challenge', !!(ch && ch.complete)],
+      ['p3', '🛡️', 'Party of three', 'Have 3 people in the hoard', S.data.members.length >= 3],
+      ['p5', '⚔️', 'Full party', 'Have 5 people in the hoard', S.data.members.length >= 5],
+      ['d10', '✍️', 'Regular', 'Log 10 deposits yourself', mine >= 10],
+      ['d50', '📜', 'Ledger keeper', 'Log 50 deposits yourself', mine >= 50],
+      ['fed', TREAT[h.species], 'First meal', `Feed ${h.pet_name}`, !!h.fed_at],
+      ['play', '🧶', 'Playtime', `Play with ${h.pet_name}`, !!h.played_at],
+      ['talk', '💬', 'Chatterbox', 'Comment on a ledger entry', S.data.comments.some(x => x.user_id === S.uid)]
+    ];
+    return list.map(([id, icon, name, desc, got]) => ({ id, icon, name, desc, got }));
+  }
+  function checkBadges(c, quiet) {
+    const key = 'hoardling-badges-' + S.id, got = badges(c).filter(b => b.got);
+    let seen = null; try { seen = JSON.parse(localStorage.getItem(key)); } catch (e) { }
+    const fresh = seen ? got.filter(b => !seen.includes(b.id)) : [];
+    try { localStorage.setItem(key, JSON.stringify(got.map(b => b.id))); } catch (e) { }
+    if (!quiet && fresh.length) { setTimeout(() => { SFX.chirp(); toast(`Badge earned: ${fresh.map(b => b.icon + ' ' + b.name).join(', ')}`); }, 1200); }
+  }
+  function checkGoal(c, before) {
+    const key = 'hoardling-goal-' + S.id; let hit = null; try { hit = localStorage.getItem(key); } catch (e) { }
+    if (c.bal >= c.goal) {
+      S.goalHit = true;
+      if (hit !== String(c.goal)) { try { localStorage.setItem(key, String(c.goal)); } catch (e) { } if (before) goalModal(); }
+    } else if (hit && c.bal < c.goal * .9) { try { localStorage.removeItem(key); } catch (e) { } }
+  }
+  function renderGoals(c) {
+    const h = S.data.hoard, p = clamp(c.bal / c.goal, 0, 1);
+    $('goalCard').innerHTML = `<div class="gc"><span class="gicon" aria-hidden="true">🎯</span><div><b>${esc(h.goal_name || 'Name your goal below')}</b><p class="small">${esc(fmt(Math.max(0, c.bal)))} of ${esc(fmt(c.goal))}${c.bal >= c.goal ? ' · reached!' : ` · ${esc(fmt(c.goal - Math.max(0, c.bal)))} to go`}</p></div><b class="gpct">${Math.floor(p * 100)}%</b></div><div class="bar big"><i style="width:${p * 100}%${p >= 1 ? ';background:#5aa469' : ''}"></i></div>`;
+    if (!$('goalF').contains(document.activeElement)) { $('gName').value = h.goal_name || ''; $('gAmt').value = h.goal; }
+    const sk = c.streak;
+    $('streaks').innerHTML = `<div class="tile"><b>${sk.party ? '🔥 ' + sk.party : '—'}</b><span>Party streak${sk.party && !sk.today ? ' · add today to keep it' : ''}</span></div><div class="tile"><b>${sk.mine || '—'}</b><span>Your streak</span></div><div class="tile"><b>${sk.best || '—'}</b><span>Best ever</span></div>`;
+    const ch = challengeState(), base = CH_BASE[h.currency] || 1;
+    if (!ch || ch.over) {
+      $('challenge').innerHTML = (ch ? `<p class="done-note">${ch.complete ? '🎉 Challenge complete!' : `Last challenge: ${ch.done} of ${ch.n} ${ch.weekly ? 'weeks' : 'days'} done.`}</p>` : '') +
+        `<p class="small">Pick one for the whole party. It ticks itself off as coins come in.</p>
+        <form class="chopt" data-ch="52week"><b>52-week challenge</b><p class="small">Week 1 add one step, week 2 two steps… up to 52 steps in week 52.</p><label>Step<input class="in" type="number" min="1" step="any" inputmode="decimal" value="${base}"></label><p class="small chsum"></p><button class="btn">Start</button></form>
+        <form class="chopt" data-ch="daily"><b>Daily challenge</b><p class="small">Add the same amount every day for 30 days.</p><label>Each day<input class="in" type="number" min="1" step="any" inputmode="decimal" value="${base}"></label><p class="small chsum"></p><button class="btn">Start</button></form>`;
+      chSums();
+    } else {
+      const cur = ch.cells[Math.min(ch.now, ch.n - 1)];
+      $('challenge').innerHTML = `<div class="chhead"><b>${ch.weekly ? '52-week challenge' : `${esc(fmt(h.challenge_amount))} a day for 30 days`}</b><span class="small">${ch.weekly ? 'Week' : 'Day'} ${ch.now + 1} of ${ch.n} · ${ch.done} done</span></div>
+        <p class="small">This ${ch.weekly ? 'week' : 'day'}: ${esc(fmt(cur.v))} of ${esc(fmt(cur.target))}${cur.done ? ' ✓' : ''}. Whole challenge: ${esc(fmt(ch.total))}.</p>
+        <div class="cells ${ch.weekly ? 'w' : 'd'}">${ch.cells.map(x => `<span class="cell ${x.state}" title="${ch.weekly ? 'Week' : 'Day'} ${x.i + 1}: ${esc(fmt(x.v))} of ${esc(fmt(x.target))}">${x.done ? '✓' : x.i + 1}</span>`).join('')}</div>
+        <div class="row-btns"><button class="ghost danger" type="button" id="chStop">Stop the challenge</button></div>`;
+    }
+    $('badges').innerHTML = badges(c).map(b => `<div class="bd${b.got ? '' : ' lock'}" title="${esc(b.desc)}"><span aria-hidden="true">${b.icon}</span><b>${esc(b.name)}</b><small>${esc(b.got ? 'Earned' : b.desc)}</small></div>`).join('');
+  }
+  function chSums() {
+    document.querySelectorAll('#challenge .chopt').forEach(f => {
+      const v = parseFloat(f.querySelector('input').value) || 0;
+      f.querySelector('.chsum').textContent = v > 0 ? `Total: ${fmt(f.dataset.ch === '52week' ? v * 1378 : v * 30)}` : '';
+    });
+  }
+  $('challenge').addEventListener('input', chSums);
+  $('challenge').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target.closest('.chopt'); if (!f) return;
+    const v = parseFloat(f.querySelector('input').value); if (!(v > 0)) return toast('Pick an amount above zero.');
+    const d = new Date(), start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    try { await S.store.updateHoard(S.id, { challenge: f.dataset.ch, challenge_amount: Math.round(v * 100) / 100, challenge_start: start }); S.store.notify(S.id, 'challenge'); await refresh({ keepSay: true }); SFX.chirp(); toast('Challenge started. Good luck!'); } catch (er) { toast(er.message); }
+  });
+  let chArm = 0;
+  $('challenge').addEventListener('click', async e => {
+    if (e.target.id !== 'chStop') return;
+    if (!chArm) { chArm = setTimeout(() => { chArm = 0; if (S.data) renderGoals(calc()); }, 3500); e.target.textContent = 'Tap again to stop'; return; }
+    clearTimeout(chArm); chArm = 0;
+    try { await S.store.updateHoard(S.id, { challenge: null, challenge_amount: null, challenge_start: null }); await refresh({ keepSay: true }); } catch (er) { toast(er.message); }
+  });
+  $('goalF').onsubmit = async e => {
+    e.preventDefault(); const goal = parseFloat($('gAmt').value); if (!(goal > 0)) return toast('The goal must be above zero.');
+    try { await S.store.updateHoard(S.id, { goal_name: $('gName').value.trim().slice(0, 40), goal }); document.activeElement.blur(); await refresh({ keepSay: true }); toast('Goal saved'); } catch (er) { toast(er.message); }
+  };
+
+  /* ---------- stats ---------- */
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function tip(el, html, x, y) {
+    let t = el.querySelector('.tip'); if (!t) { t = document.createElement('div'); t.className = 'tip'; el.appendChild(t); }
+    if (html == null) { t.hidden = true; return; }
+    t.hidden = false; t.innerHTML = html; const w = el.clientWidth;
+    t.style.left = clamp(x - t.offsetWidth / 2, 0, w - t.offsetWidth) + 'px'; t.style.top = Math.max(0, y - t.offsetHeight - 10) + 'px';
+  }
+  // a round top for the y axis, split into 4 even steps
+  function niceTop(v) { const raw = Math.max(v, 1) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw); return step * 4; }
+  function renderStats() {
+    if (!S.data) return;
+    const es = [...S.data.entries].reverse(), ins = es.filter(e => e.amount > 0), outs = es.filter(e => e.amount < 0), c = calc();
+    const now = new Date(), mStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const thisMonth = ins.filter(e => Date.parse(e.created_at) >= mStart).reduce((a, e) => a + e.amount, 0);
+    const big = ins.reduce((a, e) => Math.max(a, e.amount), 0);
+    $('tiles').innerHTML = [[fmt(c.xp), 'Added in total'], [fmt(c.out), 'Taken out'], [fmt(thisMonth), 'Added this month'], [String(ins.length), 'Deposits'], [fmt(ins.length ? c.xp / ins.length : 0), 'Average deposit'], [fmt(big), 'Biggest deposit']]
+      .map(([v, l]) => `<div class="tile"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+    // balance over time
+    const box = $('balChart'), W = Math.max(280, box.clientWidth || 600), Hh = 220, P = { l: 56, r: 14, t: 14, b: 28 };
+    if (!es.length) { box.innerHTML = '<p class="empty">No coins logged yet.</p>'; } else {
+      let run = 0; const pts = es.map(e => { run += e.amount; return [Date.parse(e.created_at), run, e]; });
+      const t0 = pts[0][0], t1 = Math.max(Date.now(), t0 + DAY), vmax = niceTop(Math.max(...pts.map(p => p[1]), c.goal * .1));
+      const X = t => P.l + (t - t0) / (t1 - t0) * (W - P.l - P.r), Y = v => Hh - P.b - v / vmax * (Hh - P.t - P.b);
+      let d = `M${X(t0).toFixed(1)} ${Y(0).toFixed(1)}`; pts.forEach(([t, v], i) => { d += ` L${X(t).toFixed(1)} ${Y(i ? pts[i - 1][1] : 0).toFixed(1)} L${X(t).toFixed(1)} ${Y(v).toFixed(1)}`; });
+      d += ` L${X(t1).toFixed(1)} ${Y(run).toFixed(1)}`;
+      const grid = [0, .25, .5, .75, 1].map(f => { const v = vmax * f, y = Y(v).toFixed(1); return `<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" class="gl"/><text x="${P.l - 8}" y="${+y + 4}" text-anchor="end" class="ax">${esc(fmt(Math.round(v)))}</text>`; }).join('');
+      const goalY = c.goal <= vmax ? `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(c.goal).toFixed(1)}" y2="${Y(c.goal).toFixed(1)}" class="goal"/><text x="${W - P.r}" y="${(Y(c.goal) - 6).toFixed(1)}" text-anchor="end" class="ax">Goal</text>` : '';
+      const lbl = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="Amount in the jar over time, now ${esc(fmt(run))}">${grid}${goalY}<path d="${d} L${X(t1).toFixed(1)} ${Y(0)} Z" class="area"/><path d="${d}" class="line"/><text x="${P.l}" y="${Hh - 8}" class="ax">${lbl(t0)}</text><text x="${W - P.r}" y="${Hh - 8}" text-anchor="end" class="ax">Today</text><line class="xh" y1="${P.t}" y2="${Hh - P.b}" x1="-10" x2="-10"/><circle class="dot" r="5" cx="-10" cy="-10"/></svg>`;
+      const svg = box.querySelector('svg');
+      svg.onpointermove = ev => {
+        const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, t = t0 + (x - P.l) / (W - P.l - P.r) * (t1 - t0);
+        let k = 0; pts.forEach((p, i) => { if (p[0] <= t) k = i; });
+        const [pt, pv, pe] = pts[k]; svg.querySelector('.xh').setAttribute('x1', X(pt)); svg.querySelector('.xh').setAttribute('x2', X(pt));
+        svg.querySelector('.dot').setAttribute('cx', X(pt)); svg.querySelector('.dot').setAttribute('cy', Y(pv));
+        tip(box, `<b>${esc(fmt(pv))}</b><br>${esc(lbl(pt))} · ${esc(nameOf(pe.user_id))} ${pe.amount > 0 ? '+' : '−'}${esc(fmt(Math.abs(pe.amount)))}`, X(pt) * r.width / W, Y(pv) * r.height / Hh);
+      };
+      svg.onpointerleave = () => { tip(box, null); svg.querySelector('.xh').setAttribute('x1', -10); svg.querySelector('.xh').setAttribute('x2', -10); svg.querySelector('.dot').setAttribute('cx', -10); };
+    }
+    // added each month, stacked by person
+    const mb = $('monthChart'), MW = Math.max(280, mb.clientWidth || 600), MH = 230, MP = { l: 56, r: 10, t: 12, b: 30 };
+    if (!ins.length) { mb.innerHTML = ''; $('monthLegend').innerHTML = ''; } else {
+      const first = new Date(ins[0].created_at), months = [];
+      for (let d = new Date(now.getFullYear(), now.getMonth(), 1), i = 0; i < 6; i++, d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) { months.unshift(d); if (d <= first) break; }
+      const people = Object.entries(c.per).sort((a, b) => b[1] - a[1]).map(p => p[0]);
+      const vals = months.map(m => { const n = new Date(m.getFullYear(), m.getMonth() + 1, 1), o = {}; ins.forEach(e => { const t = Date.parse(e.created_at); if (t >= m && t < n) o[e.user_id] = (o[e.user_id] || 0) + e.amount; }); return o; });
+      const vmax = niceTop(Math.max(1, ...vals.map(o => Object.values(o).reduce((a, b) => a + b, 0))));
+      const slot = (MW - MP.l - MP.r) / months.length, bw = Math.min(46, slot * .56), Y = v => MH - MP.b - v / vmax * (MH - MP.t - MP.b);
+      let bars = '';
+      vals.forEach((o, i) => {
+        let acc = 0; const x = MP.l + slot * i + (slot - bw) / 2, segs = people.filter(u => o[u]);
+        segs.forEach((u, j) => {
+          const y0 = Y(acc), y1 = Y(acc + o[u]); acc += o[u];
+          const top = j === segs.length - 1, hgt = Math.max(1, y0 - y1 - 2);
+          bars += `<path class="seg" data-i="${i}" data-u="${esc(u)}" fill="${colorOf(u)}" d="M${x} ${(y1 + hgt).toFixed(1)} V${(y1 + (top ? 4 : 0)).toFixed(1)} ${top ? `Q${x} ${y1.toFixed(1)} ${x + 4} ${y1.toFixed(1)} H${x + bw - 4} Q${x + bw} ${y1.toFixed(1)} ${x + bw} ${(y1 + 4).toFixed(1)}` : `H${x + bw}`} V${(y1 + hgt).toFixed(1)} Z"/>`;
+        });
+        bars += `<text x="${x + bw / 2}" y="${MH - 10}" text-anchor="middle" class="ax">${esc(months[i].toLocaleDateString(undefined, { month: 'short' }))}</text>`;
+      });
+      const grid = [0, .5, 1].map(f => { const v = vmax * f, y = Y(v).toFixed(1); return `<line x1="${MP.l}" x2="${MW - MP.r}" y1="${y}" y2="${y}" class="gl"/><text x="${MP.l - 8}" y="${+y + 4}" text-anchor="end" class="ax">${esc(fmt(Math.round(v)))}</text>`; }).join('');
+      mb.innerHTML = `<svg viewBox="0 0 ${MW} ${MH}" width="${MW}" height="${MH}" role="img" aria-label="Coins added each month, by person">${grid}${bars}</svg>`;
+      $('monthLegend').innerHTML = people.map(u => `<span><i style="background:${colorOf(u)}"></i>${esc(u === S.uid ? 'You' : nameOf(u))}</span>`).join('');
+      const svg = mb.querySelector('svg');
+      svg.onpointermove = ev => {
+        const seg = ev.target.closest('.seg'); if (!seg) return tip(mb, null);
+        const r = svg.getBoundingClientRect(), i = +seg.dataset.i, u = seg.dataset.u, b = seg.getBBox();
+        tip(mb, `<b>${esc(u === S.uid ? 'You' : nameOf(u))}</b><br>${esc(months[i].toLocaleDateString(undefined, { month: 'long' }))}: ${esc(fmt(vals[i][u]))}`, (b.x + b.width / 2) * r.width / MW, b.y * r.height / MH);
+      };
+      svg.onpointerleave = () => tip(mb, null);
+    }
+    // reasons
+    const rs = {}; outs.forEach(e => { rs[e.tag || ''] = (rs[e.tag || ''] || 0) - e.amount; });
+    const rl = Object.entries(rs).sort((a, b) => b[1] - a[1]), rmax = Math.max(1, ...rl.map(r => r[1]));
+    $('reasonList').innerHTML = rl.length ? rl.map(([k, v]) => `<div class="rrow"><span>${esc(REASON[k] || 'No reason given')}</span><div class="track"><i style="width:${(v / rmax * 100).toFixed(1)}%"></i></div><b>${esc(fmt(v))}</b></div>`).join('') : '<p class="empty">Nothing has been taken out yet.</p>';
+  }
+  let rsT; window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (S.data && S.tab === 'stats') renderStats(); }, 200); });
+
+  /* ---------- coin counter ---------- */
+  const CNT = {};
+  function renderCount() {
+    const list = DENOMS[cur()] || DENOMS.PHP;
+    $('denoms').innerHTML = list.map(([v, l, k]) => `<div class="dn ${k}"><span class="face">${esc(l)}</span><button type="button" class="rb" data-dn="${v}" data-d="-1" aria-label="One fewer ${esc(l)}">−</button><b>${CNT[v] || 0}</b><button type="button" class="rb" data-dn="${v}" data-d="1" aria-label="One more ${esc(l)}">+</button></div>`).join('');
+    const tot = list.reduce((a, [v]) => a + v * (CNT[v] || 0), 0);
+    $('cTotal').textContent = fmt(Math.round(tot * 100) / 100); return tot;
+  }
+  $('countBtn').onclick = () => { renderCount(); $('countM').hidden = false; };
+  $('denoms').onclick = e => { const b = e.target.closest('[data-dn]'); if (!b) return; const v = +b.dataset.dn; CNT[v] = Math.max(0, (CNT[v] || 0) + +b.dataset.d); if (+b.dataset.d > 0) SFX.tick(); renderCount(); };
+  $('cReset').onclick = () => { Object.keys(CNT).forEach(k => delete CNT[k]); renderCount(); };
+  $('cClose').onclick = () => { $('countM').hidden = true; };
+  $('cUse').onclick = () => { const t = renderCount(); if (t > 0) { $('amt').value = Math.round(t * 100) / 100; Object.keys(CNT).forEach(k => delete CNT[k]); } $('countM').hidden = true; $('amt').focus(); };
+
+  /* ---------- feeding and playing ---------- */
+  async function care(kind) {
+    if (!S.data) return;
+    const c = calc(), sp = S.data.hoard.species;
+    if (c.st === 0) { bubble('*the egg doesn’t eat yet… but it’s warm*'); return; }
+    try {
+      await S.store.care(S.id, kind);
+      if (kind === 'feed') {
+        const [x, y] = headAt();
+        $('fx2').innerHTML = `<text class="treat" x="${x}" y="${y - 20}" text-anchor="middle" font-size="40">${TREAT[sp]}</text>`;
+        SFX.munch(); setTimeout(() => { hop(); hearts(); $('fx2').innerHTML = ''; }, 900);
+        const said = pick({ dragon: ['*CHOMP* …more?', '*happy smoke rings*'], wolf: ['*crunch crunch* Awoo!', '*buries half for later*'], phoenix: ['*nibbles daintily* Delicious!', '*a warm, full trill*'] }[sp]);
+        $('say').textContent = said; setTimeout(() => bubble(said), 900);
+      } else {
+        const [x, y] = headAt();
+        $('fx2').innerHTML = `<g class="ball" style="--x:${x - 120}px"><circle cx="${x - 120}" cy="${y + 120}" r="14" fill="#e0533b" stroke="#3d2a1f" stroke-width="2.5"/><path d="M${x - 134} ${y + 120}h28" stroke="#fffaf3" stroke-width="3"/></g>`;
+        SFX.boing(); $('scene').classList.add('jam'); setTimeout(() => { $('scene').classList.remove('jam'); $('fx2').innerHTML = ''; if (!S.music) renderScene(); }, 2400);
+        const said = pick({ dragon: ['*pounces on the ball, tail wagging*', 'Again! AGAIN!'], wolf: ['*zoomies around the table*', '*brings the ball back, very proud*'], phoenix: ['*bats the ball with a wing*', '*does a tiny loop-the-loop*'] }[sp]);
+        $('say').textContent = said; bubble(said);
+      }
+      await refresh({ keepSay: true });
+    } catch (e) { toast(e.message); }
+  }
+  $('feedBtn').onclick = () => care('feed');
+  $('playBtn').onclick = () => care('play');
+
+  /* ---------- sound effects (made on the fly, no files) ---------- */
+  const SFX = (() => {
+    let on = (() => { try { return localStorage.getItem('hoardling-sfx') !== 'off'; } catch (e) { return true; } })();
+    const ctx = () => { const c = bgmCtx(); if (c && c.state !== 'running') c.resume().catch(() => { }); return c; };
+    function tone(f, t, len, type = 'sine', vol = .2, slide) {
+      const c = ctx(); if (!c || !on) return;
+      const o = c.createOscillator(), g = c.createGain(), s = c.currentTime + t;
+      o.type = type; o.frequency.setValueAtTime(f, s); if (slide) o.frequency.exponentialRampToValueAtTime(slide, s + len);
+      g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol, s + .008); g.gain.exponentialRampToValueAtTime(.0008, s + len);
+      o.connect(g); g.connect(c.destination); o.start(s); o.stop(s + len + .02);
+    }
+    function noise(t, len, vol = .25, hp = 1500) {
+      const c = ctx(); if (!c || !on) return;
+      const b = c.createBuffer(1, Math.ceil(c.sampleRate * len), c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = b; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
+      src.connect(f); f.connect(g); g.connect(c.destination); src.start(c.currentTime + t);
+    }
+    return {
+      get on() { return on; }, set(v) { on = v; try { localStorage.setItem('hoardling-sfx', v ? 'on' : 'off'); } catch (e) { } },
+      clink() { [0, .09, .2].forEach((t, i) => { tone(2400 + i * 380, t, .25, 'triangle', .12); tone(3700 + i * 300, t, .12, 'sine', .05); }); },
+      out() { tone(900, 0, .18, 'triangle', .12, 500); tone(700, .12, .2, 'triangle', .1, 380); },
+      tick() { tone(2800, 0, .07, 'triangle', .08); },
+      crack() { noise(0, .12, .35, 900); noise(.22, .1, .3, 1200); noise(.5, .25, .4, 700); tone(523, .8, .2, 'triangle', .14); tone(784, .92, .3, 'triangle', .14); },
+      chirp() { tone(880, 0, .12, 'sine', .14, 1320); tone(1175, .14, .16, 'sine', .14, 1760); },
+      munch() { [0, .16, .32].forEach(t => noise(t, .08, .3, 600)); tone(330, .55, .15, 'sine', .1, 440); },
+      boing() { tone(220, 0, .35, 'sine', .2, 660); tone(330, .4, .3, 'sine', .14, 880); },
+      fanfare() { [[523, 0], [659, .14], [784, .28], [1047, .44]].forEach(([f, t]) => { tone(f, t, .4, 'triangle', .14); tone(f / 2, t, .4, 'sine', .08); }); tone(1047, .62, .9, 'triangle', .12); }
+    };
+  })();
+
+  /* ---------- theme ---------- */
+  function applyTheme() {
+    let pref = 'auto'; try { pref = localStorage.getItem('hoardling-theme') || 'auto'; } catch (e) { }
+    const hr = new Date().getHours(), mode = pref === 'auto' ? (hr >= 19 || hr < 6 ? 'dark' : 'light') : pref;
+    document.documentElement.dataset.theme = mode;
+    const meta = document.querySelector('meta[name=theme-color]:not([media])') || Object.assign(document.head.appendChild(document.createElement('meta')), { name: 'theme-color' });
+    document.querySelectorAll('meta[name=theme-color][media]').forEach(m => m.remove());
+    meta.content = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? '#1c1612' : '#f6efe4';
+    if ($('themeSel')) $('themeSel').value = pref;
+  }
+  applyTheme(); setInterval(applyTheme, 600000);
+  $('themeSel').onchange = () => { try { localStorage.setItem('hoardling-theme', $('themeSel').value); } catch (e) { } applyTheme(); };
+  $('sfxSwitch').onchange = () => { SFX.set($('sfxSwitch').checked); if (SFX.on) SFX.chirp(); };
+
+  /* ---------- push notifications ---------- */
+  const PUSH_TYPES = [['money', 'Coins added or taken out'], ['growth', 'Hatching, growing and goals'], ['party', 'New members, splits and challenges'], ['comments', 'Comments and reactions on your entries'], ['reminders', 'Reminders: streaks, your share, a hungry pet']];
+  const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  async function pushSub() { try { const r = await navigator.serviceWorker.ready; return await r.pushManager.getSubscription(); } catch (e) { return null; } }
+  function urlKey(b64) { const s = (b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+  async function renderPush() {
+    const box = $('pushBox'), st = S.store;
+    if (st.mode === 'demo') { box.innerHTML = '<p class="small">Notifications work once the app is connected to Supabase.</p>'; return; }
+    if (!st.pushReady()) { box.innerHTML = '<p class="small">Notifications need the push key in config.js (see README).</p>'; return; }
+    const ios = /iphone|ipad/i.test(navigator.userAgent), installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (!pushOk()) { box.innerHTML = `<p class="small">${ios && !installed ? 'On iPhone, add Hoardling to your Home Screen first (Share → Add to Home Screen), then open it from there to turn on notifications.' : 'This browser can’t show notifications.'}</p>`; return; }
+    if (Notification.permission === 'denied') { box.innerHTML = '<p class="small">Notifications are blocked for this site. Allow them in your browser or phone settings, then come back.</p>'; return; }
+    const sub = await pushSub(), prefs = (sub && await st.pushPrefs(sub.endpoint).catch(() => null)) || null;
+    if (!sub || !prefs) { box.innerHTML = '<p class="small">Get a buzz when your party adds coins, when your pet grows, and gentle reminders to keep your streak.</p><div class="row-btns"><button class="btn" type="button" id="pushOn">Turn on notifications</button></div>'; return; }
+    box.innerHTML = `<p class="small">On for this device. Choose what you hear about:</p><div class="switches">${PUSH_TYPES.map(([k, l]) => `<label class="switch"><input type="checkbox" data-pp="${k}"${prefs[k] !== false ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div><div class="row-btns"><button class="btn" type="button" id="pushTest">Send a test</button><button class="ghost" type="button" id="pushOff">Turn off on this device</button></div>`;
+  }
+  async function pushOn() {
+    try {
+      const perm = await Notification.requestPermission(); if (perm !== 'granted') { renderPush(); return; }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlKey(S.store.vapidKey()) });
+      await S.store.pushSave(sub, Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', {});
+      await renderPush(); S.store.pushTest(S.id); toast('Notifications are on. A test is on its way.');
+    } catch (e) { toast('Couldn’t turn on notifications: ' + (e.message || e)); }
+  }
+  $('pushBox').addEventListener('click', async e => {
+    if (e.target.id === 'pushOn') pushOn();
+    if (e.target.id === 'pushTest') { const r = await S.store.pushTest(S.id); toast(r && r.error ? 'The test didn’t send. Try again in a minute.' : 'Test sent. It can take a few seconds.'); }
+    if (e.target.id === 'pushOff') { const sub = await pushSub(); if (sub) { try { await S.store.pushDrop(sub.endpoint); } catch (er) { } await sub.unsubscribe().catch(() => { }); } renderPush(); toast('Notifications turned off on this device'); }
+  });
+  $('pushBox').addEventListener('change', async e => {
+    if (!e.target.dataset.pp) return;
+    const sub = await pushSub(); if (!sub) return;
+    const prefs = {}; document.querySelectorAll('#pushBox [data-pp]').forEach(i => { prefs[i.dataset.pp] = i.checked; });
+    try { await S.store.pushSave(sub, Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', prefs); } catch (er) { toast(er.message); }
+  });
+  // keep this device's subscription and time zone fresh
+  async function pushRefresh() {
+    if (S.store.mode !== 'online' || !S.store.pushReady() || !pushOk() || Notification.permission !== 'granted') return;
+    const sub = await pushSub(); if (!sub) return;
+    const prefs = await S.store.pushPrefs(sub.endpoint).catch(() => null);
+    if (prefs) await S.store.pushSave(sub, Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', prefs).catch(() => { });
+  }
+  const clearBadge = () => { try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch (e) { } };
 
   /* ---------- data flow ---------- */
   async function refresh(opts = {}) {
@@ -212,17 +641,18 @@
     const after = calc(), hatch = before && before.st === 0 && after.st > 0;
     const friendFed = before && after.last > before.last && after.lastBy !== S.uid;
     render({ animate: hatch ? 'hatch' : opts.animate, keepSay: opts.keepSay && !friendFed, say: opts.say });
-    if (friendFed && !hatch) bubble(`${nameOf(after.lastBy)} dropped coins in! *happy wiggle*`);
+    if (friendFed && !hatch) { bubble(`${nameOf(after.lastBy)} dropped coins in! *happy wiggle*`); SFX.clink(); }
     if (before && after.st > before.st) grewModal(before.st, after.st, after.lastBy && after.lastBy !== S.uid ? nameOf(after.lastBy) : '');
+    checkGoal(after, before); checkBadges(after, !before); maybeAskSplit();
   }
   let rT; const soon = () => { clearTimeout(rT); rT = setTimeout(() => refresh({ keepSay: true }).catch(() => { }), 400); };
   async function open(id) {
     if (S.unsub) { S.unsub(); S.unsub = null; }
-    S.id = id; S.data = null; S.sky = null; $('cErr').textContent = ''; $('amt').value = ''; $('note').value = ''; S.dir = 1; S.filter = 'all'; S.shown = 30;
+    S.id = id; S.data = null; S.sky = null; $('cErr').textContent = ''; $('amt').value = ''; $('note').value = ''; S.dir = 1; S.filter = 'all'; S.shown = 30; S.reason = ''; S.openEntry = null; S.goalHit = false; S.splitAskedOnce = false;
     try { localStorage.setItem('coin-hoard-last', id); } catch (e) { }
     await refresh();
     if (!S.data) return;
-    show('app'); window.scrollTo(0, 0); luteHint();
+    show('app'); window.scrollTo(0, 0); luteHint(); if (S.tab === 'settings') renderPush();
     S.unsub = S.store.subscribe(id, soon);
   }
   function show(which) { ['boot', 'welcome', 'app'].forEach(s => { $(s).hidden = s !== which; }); }
@@ -237,7 +667,7 @@
     $('createF').hidden = join; $('joinF').hidden = !join; $('wErr').textContent = '';
   }
   function showWelcome(join) {
-    show('welcome'); $('hoardPick').hidden = !S.hoards.length; $('wBack').hidden = !S.hoards.length;
+    show('welcome'); $('hoardPick').hidden = !S.hoards.length; $('newJarBtn').hidden = true; $('wBack').hidden = !S.hoards.length;
     $('demoNote').hidden = S.store.mode !== 'demo';
     if (S.hoards.length) $('hoardSel').innerHTML = '<option value="">Choose a hoard…</option>' + S.hoards.map(x => `<option value="${esc(x.id)}">${esc(x.pet_name)} · ${esc(x.name)}</option>`).join('');
     wTab(!!join);
@@ -253,7 +683,7 @@
     e.preventDefault(); const btn = e.submitter || $('createF').querySelector('button[type=submit]');
     busy(btn, async () => {
       const goal = parseFloat($('cGoal').value); if (!(goal > 0)) throw new Error('Set a goal above zero.');
-      const id = await S.store.createHoard({ species: S.species, pet_name: $('cPet').value.trim() || SP[S.species].nm, name: $('cName').value.trim() || 'Our hoard', goal, currency: $('cCur').value, display_name: $('cMe').value.trim() || 'You' });
+      const id = await S.store.createHoard({ species: S.species, pet_name: $('cPet').value.trim() || SP[S.species].nm, name: $('cName').value.trim() || 'Our hoard', goal, goal_name: $('cGoalName').value.trim().slice(0, 40), currency: $('cCur').value, display_name: $('cMe').value.trim() || 'You' });
       try { localStorage.setItem('coin-hoard-me', $('cMe').value.trim()); } catch (er) { }
       S.hoards = await S.store.listHoards(); S.tab = 'ledger'; await open(id);
     });
@@ -264,12 +694,14 @@
       const id = await S.store.joinHoard($('jCode').value.trim(), $('jMe').value.trim() || 'Adventurer');
       try { localStorage.setItem('coin-hoard-me', $('jMe').value.trim()); } catch (er) { }
       history.replaceState(null, '', location.pathname);
+      S.store.notify(id, 'join');
       S.hoards = await S.store.listHoards(); S.tab = 'party'; await open(id); toast('You joined the party!');
     });
   };
   $('sampleBtn').onclick = () => busy($('sampleBtn'), async () => { const id = await S.store.sample($('cMe').value.trim()); S.hoards = await S.store.listHoards(); S.tab = 'party'; await open(id); });
 
   /* ---------- coin form ---------- */
+  $('reasons').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; S.reason = S.reason === b.dataset.r ? '' : b.dataset.r; document.querySelectorAll('#reasons [data-r]').forEach(x => x.setAttribute('aria-pressed', x.dataset.r === S.reason)); };
   $('dIn').onclick = () => { S.dir = 1; render({ keepSay: true }); };
   $('dOut').onclick = () => { S.dir = -1; render({ keepSay: true }); };
   $('chips').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; $('amt').value = Math.round(((parseFloat($('amt').value) || 0) + Number(b.dataset.v)) * 100) / 100; $('amt').focus(); };
@@ -280,8 +712,10 @@
     const c = calc(); if (S.dir < 0 && v > c.bal + .001) { $('cErr').textContent = `Only ${fmt(Math.max(0, c.bal))} is in the jar.`; return; }
     const dir = S.dir; $('go').disabled = true;
     try {
-      const en = await S.store.addEntry(S.id, dir * v, $('note').value.trim().slice(0, 80));
-      $('amt').value = ''; $('note').value = '';
+      const en = await S.store.addEntry(S.id, dir * v, $('note').value.trim().slice(0, 80), dir < 0 ? S.reason || '' : '');
+      $('amt').value = ''; $('note').value = ''; S.reason = '';
+      S.store.notify(S.id, 'entry', en.id);
+      dir > 0 ? SFX.clink() : SFX.out();
       const sp = S.data.hoard.species;
       if (dir > 0) { coinDrop(); setTimeout(hop, 700); }
       await refresh({ keepSay: true });
@@ -310,21 +744,44 @@
   $('scene').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#luteG,#cBack,#nestG')) { e.preventDefault(); sceneAct(e); } });
 
   /* ---------- tabs + panels ---------- */
-  document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { S.tab = b.dataset.tab; renderTabs(); } };
+  document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { S.tab = b.dataset.tab; renderTabs(); if (S.tab === 'stats') renderStats(); if (S.tab === 'settings') renderPush(); } };
   $('fAll').onclick = () => { S.filter = 'all'; S.shown = 30; renderLedger(); };
   $('fMine').onclick = () => { S.filter = 'mine'; S.shown = 30; renderLedger(); };
   $('more').onclick = () => { S.shown += 50; renderLedger(); };
   let armed = null;
+  $('ledger').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target.closest('[data-cf]'); if (!f) return;
+    const inp = f.querySelector('input'), body = inp.value.trim(); if (!body) return;
+    inp.disabled = true;
+    try { const cm = await S.store.addComment(S.id, f.dataset.cf, body.slice(0, 120)); S.store.notify(S.id, 'comment', cm.id); await refresh({ keepSay: true }); const n = document.querySelector('#ledger .cmf input'); if (n) n.focus(); } catch (er) { toast(er.message); inp.disabled = false; }
+  });
   $('ledger').onclick = async e => {
+    const o = e.target.closest('[data-open]'); if (o) { S.openEntry = S.openEntry === o.dataset.open ? null : o.dataset.open; renderLedger(); return; }
+    const rx = e.target.closest('[data-rx]');
+    if (rx) {
+      const eid = rx.dataset.rx, em = rx.dataset.em, on = !S.data.reactions.some(r => r.entry_id === eid && r.user_id === S.uid && r.emoji === em);
+      try { await S.store.react(S.id, eid, em, on); if (on) { S.store.notify(S.id, 'reaction', eid, em); SFX.tick(); } await refresh({ keepSay: true }); } catch (er) { toast(er.message); }
+      return;
+    }
+    const dc = e.target.closest('[data-dc]');
+    if (dc) { try { await S.store.deleteComment(dc.dataset.dc); await refresh({ keepSay: true }); } catch (er) { toast(er.message); } return; }
     const b = e.target.closest('[data-del]'); if (!b) return;
     if (armed !== b.dataset.del) { armed = b.dataset.del; document.querySelectorAll('#ledger .x').forEach(x => { x.classList.remove('arm'); x.textContent = '×'; }); b.classList.add('arm'); b.textContent = 'Sure?'; setTimeout(() => { if (armed === b.dataset.del) { armed = null; b.classList.remove('arm'); b.textContent = '×'; } }, 3500); return; }
     armed = null;
     try { await S.store.deleteEntry(b.dataset.del); await refresh({ keepSay: true }); toast('Entry struck from the ledger'); } catch (er) { toast(er.message); }
   };
-  $('csv').onclick = () => {
-    const q = s => '"' + String(s).replace(/"/g, '""') + '"';
-    const t = 'date,who,note,amount\n' + [...S.data.entries].reverse().map(e => [new Date(e.created_at).toLocaleString(), q(nameOf(e.user_id)), q(e.note || ''), e.amount].join(',')).join('\n');
-    navigator.clipboard.writeText(t).then(() => toast('Ledger copied as CSV'), () => toast('Copying was blocked by the browser'));
+  const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  function csvText() {
+    const q = s => { s = String(s); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    const rc = {}, cc = {}; S.data.reactions.forEach(r => { rc[r.entry_id] = (rc[r.entry_id] || '') + r.emoji; }); S.data.comments.forEach(c => { cc[c.entry_id] = (cc[c.entry_id] || 0) + 1; });
+    return 'date,time,who,type,reason,note,amount,currency,reactions,comments\n' + [...S.data.entries].reverse().map(e => { const d = new Date(e.created_at); return [isoDay(d), d.toTimeString().slice(0, 5), q(nameOf(e.user_id)), e.amount > 0 ? 'in' : 'out', q(e.amount < 0 ? REASON[e.tag] || '' : ''), q(e.note || ''), e.amount, cur(), q(rc[e.id] || ''), cc[e.id] || 0].join(','); }).join('\n');
+  }
+  $('csv').onclick = () => navigator.clipboard.writeText(csvText()).then(() => toast('Ledger copied as CSV'), () => toast('Copying was blocked by the browser'));
+  $('csvDl').onclick = () => {
+    const name = (S.data.hoard.name || 'hoard').replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'hoard';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csvText()], { type: 'text/csv;charset=utf-8' }));
+    a.download = `${name} ledger ${isoDay(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Ledger downloaded');
   };
   $('copyCode').onclick = () => navigator.clipboard.writeText(S.data.hoard.invite_code).then(() => toast('Code copied'), () => toast('Copying was blocked by the browser'));
   $('shareLink').onclick = async () => {
@@ -364,6 +821,11 @@
       if (e.target.id === 'signF') { await S.store.emailSignIn($('signEmail').value.trim()); toast('Check your email for a sign-in link.'); }
     } catch (er) { toast(er.message); }
   });
+  $('p-party').addEventListener('click', async e => {
+    if (e.target.id === 'splitEdit') openSplit('edit');
+    if (e.target.id === 'splitOff') { try { await S.store.updateHoard(S.id, { split_on: false, split_asked: true }); await refresh({ keepSay: true }); toast('Split turned off'); } catch (er) { toast(er.message); } }
+  });
+  $('newJarBtn').onclick = () => showWelcome();
   $('p-settings').addEventListener('click', e => {
     if (e.target.id === 'signOut') S.store.signOut();
     if (e.target.id === 'install2') installNow();
@@ -377,19 +839,21 @@
   const JAM = { dragon: '*sways to the music, tail tapping*', wolf: '*howls along. Awooo~*', phoenix: '*trills along in harmony*' };
   function openMusic() {
     store('coin-hoard-lute', '1'); luteHint();
-    $('mIntro').textContent = S.data ? `Play something while you count your coins. ${S.data.hoard.pet_name} likes a good tune.` : 'Play something while you count your coins.';
     $('mYt').value = store('coin-hoard-yt') || ''; $('mSp').value = store('coin-hoard-sp') || '';
-    setSrc(store('coin-hoard-src') || 'files'); $('mErr').textContent = ''; $('music').hidden = false;
+    if ($('bard').hidden) setSrc(store('coin-hoard-src') || 'files');
+    $('mErr').textContent = ''; renderNow(); $('bard').hidden = false;
+    const r = $('bard').getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) $('bard').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
   }
   function setSrc(name) {
-    document.querySelectorAll('#music [data-src]').forEach(b => b.setAttribute('aria-selected', b.dataset.src === name));
+    document.querySelectorAll('#bard [data-src]').forEach(b => b.setAttribute('aria-selected', b.dataset.src === name));
     ['files', 'youtube', 'spotify'].forEach(n => { $('src-' + n).hidden = n !== name; });
     store('coin-hoard-src', name); $('mErr').textContent = '';
   }
-  document.querySelector('#music .pills').onclick = e => { const b = e.target.closest('[data-src]'); if (b) setSrc(b.dataset.src); };
-  $('mClose').onclick = () => { $('music').hidden = true; };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('music').hidden = true; $('lvl').hidden = true; } });
-  $('music').onclick = e => { if (e.target === $('music')) $('music').hidden = true; };
+  document.querySelector('#bard .pills').onclick = e => { const b = e.target.closest('[data-src]'); if (b) setSrc(b.dataset.src); };
+  // closing the card keeps your own songs playing; a YouTube or Spotify player can't play hidden, so it stops
+  $('bHide').onclick = () => { if (M.kind === 'embed') stopAll(); $('bard').hidden = true; };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('lvl').hidden = true; });
   function ytEmbed(u) {
     try {
       const x = new URL(u.trim()), host = x.hostname.replace(/^(www|m|music)\./, ''), list = x.searchParams.get('list');
@@ -413,19 +877,30 @@
     } catch (e) { }
     return null;
   }
-  function showDock(title, local) {
-    $('dTitle').textContent = title; $('dLocal').hidden = !local; $('dock').hidden = false; $('dock').classList.remove('min');
-    document.body.classList.add('has-dock');
+  const mmss = s => (isFinite(s) && s > 0 ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '');
+  function renderNow() {
+    const t = M.kind === 'local' ? M.tracks[M.i] : null;
+    $('npLabel').textContent = M.kind ? 'Now on the lute' : 'Bard’s corner';
+    $('npTitle').textContent = t ? t.name : M.kind === 'embed' ? M.title : 'Pick a tune';
+    $('npSub').textContent = t ? `Your songs · ${M.i + 1} of ${M.tracks.length}` : M.kind === 'embed' ? (M.title === 'Spotify' ? 'From Spotify' : 'From YouTube') : 'Your songs, a YouTube link or a Spotify link';
+    $('npLocal').hidden = M.kind !== 'local'; $('npStop').hidden = !M.kind;
+    $('bHide').setAttribute('aria-label', M.kind === 'embed' ? 'Stop and close Bard’s corner' : 'Close Bard’s corner');
+    $('bgmSwitch').checked = BGM.want;
+  }
+  function stopAll() {
+    audio.pause(); audio.removeAttribute('src'); $('dEmbed').innerHTML = ''; M.kind = null;
+    setMusic(false); renderList(); renderNow();
   }
   function playEmbed(src, title, height) {
-    audio.pause(); M.kind = 'embed';
-    $('dEmbed').innerHTML = `<iframe src="${esc(src)}" height="${height}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" title="${esc(title)}"></iframe>`;
-    showDock(title, false); setMusic(true); $('music').hidden = true;
+    audio.pause(); M.kind = 'embed'; M.title = title;
+    const yt = title === 'YouTube';
+    $('dEmbed').innerHTML = `<iframe class="${yt ? 'yt' : 'sp'}" src="${esc(src)}" ${yt ? '' : `height="${height}"`} allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="${esc(title)} player"></iframe>`;
+    setMusic(true); renderNow(); renderList();
   }
   $('src-youtube').onsubmit = e => {
     e.preventDefault(); const src = ytEmbed($('mYt').value);
     if (!src) { $('mErr').textContent = 'That doesn’t look like a YouTube video or playlist link.'; return; }
-    store('coin-hoard-yt', $('mYt').value.trim()); playEmbed(src, 'YouTube', 190);
+    store('coin-hoard-yt', $('mYt').value.trim()); playEmbed(src, 'YouTube');
   };
   $('src-spotify').onsubmit = e => {
     e.preventDefault(); const r = spEmbed($('mSp').value);
@@ -436,16 +911,19 @@
     const files = [...$('mFiles').files].filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm)$/i.test(f.name));
     if (!files.length) { $('mErr').textContent = 'Those files aren’t songs this browser can play.'; return; }
     M.tracks.forEach(t => URL.revokeObjectURL(t.url));
-    M.tracks = files.map(f => ({ name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f) }));
-    $('mFiles').value = ''; playLocal(0); $('music').hidden = true;
+    M.tracks = files.map(f => ({ name: f.name.replace(/\.[^.]+$/, ''), kind: (f.name.match(/\.([a-z0-9]+)$/i) || [, 'audio'])[1].toUpperCase(), url: URL.createObjectURL(f), dur: 0 }));
+    M.tracks.forEach(t => { const a = new Audio(); a.preload = 'metadata'; a.onloadedmetadata = () => { t.dur = a.duration; renderList(); a.removeAttribute('src'); }; a.src = t.url; });
+    $('mFiles').value = ''; playLocal(0);
   };
-  function renderList() { $('mList').innerHTML = M.tracks.map((t, i) => `<li><button type="button" data-t="${i}" aria-current="${M.kind === 'local' && i === M.i}">${esc(t.name)}</button></li>`).join(''); }
-  $('mList').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { playLocal(+b.dataset.t); $('music').hidden = true; } };
+  function renderList() {
+    $('mList').innerHTML = M.tracks.length ? M.tracks.map((t, i) => `<li><button type="button" data-t="${i}" aria-current="${M.kind === 'local' && i === M.i}"><i>${i + 1}</i><span><b>${esc(t.name)}</b><small>${esc(t.kind)}</small></span><em>${mmss(t.dur)}</em></button></li>`).join('') : '<li class="empty">No songs yet. Choose some from your device.</li>';
+  }
+  $('mList').onclick = e => { const b = e.target.closest('[data-t]'); if (b) playLocal(+b.dataset.t); };
   function playLocal(i) {
     if (!M.tracks.length) return;
     M.i = (i + M.tracks.length) % M.tracks.length; M.kind = 'local'; $('dEmbed').innerHTML = '';
     audio.src = M.tracks[M.i].url; audio.play().catch(() => { });
-    showDock(M.tracks[M.i].name, true); renderList();
+    renderList(); renderNow();
     if ('mediaSession' in navigator) {
       try { navigator.mediaSession.metadata = new MediaMetadata({ title: M.tracks[M.i].name, artist: 'Hoardling', artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }); } catch (e) { }
       [['previoustrack', () => playLocal(M.i - 1)], ['nexttrack', () => playLocal(M.i + 1)], ['play', () => audio.play()], ['pause', () => audio.pause()]].forEach(([a, f]) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { } });
@@ -460,11 +938,56 @@
   $('dPlay').onclick = () => (audio.paused ? audio.play().catch(() => { }) : audio.pause());
   $('dPrev').onclick = () => playLocal(audio.currentTime > 3 ? M.i : M.i - 1);
   $('dNext').onclick = () => playLocal(M.i + 1);
-  $('dMin').onclick = () => $('dock').classList.toggle('min');
-  $('dStop').onclick = () => { audio.pause(); audio.removeAttribute('src'); $('dEmbed').innerHTML = ''; M.kind = null; $('dock').hidden = true; document.body.classList.remove('has-dock'); setMusic(false); renderList(); };
+  $('npStop').onclick = stopAll;
+  renderList();
+
+  /* ---------- tavern background music: an original loop, played gaplessly with Web Audio ---------- */
+  const LOOP = 53.3333;
+  const BGM = { ctx: null, buf: null, src: null, gain: null, loading: null, want: store('hoardling-bgm') !== 'off' };
+  function bgmCtx() {
+    if (BGM.ctx) return BGM.ctx;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    BGM.ctx = new AC(); BGM.gain = BGM.ctx.createGain(); BGM.gain.gain.value = 0; BGM.gain.connect(BGM.ctx.destination);
+    return BGM.ctx;
+  }
+  function bgmLoad() {
+    if (!BGM.loading) BGM.loading = fetch('audio/tavern.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then(a => new Promise((ok, no) => BGM.ctx.decodeAudioData(a, ok, no))).then(b => (BGM.buf = b)).catch(() => { BGM.loading = null; return null; });
+    return BGM.loading;
+  }
+  function bgmFade(to, sec) { const g = BGM.gain.gain, t = BGM.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(to, t + sec); }
+  let bgmBusy = false;
+  async function bgmUpdate() {
+    const on = BGM.want && !S.music && !document.hidden;
+    $('bgmBtn').setAttribute('aria-pressed', BGM.want); $('bgmSwitch').checked = BGM.want; $('bgmSwitch2').checked = BGM.want;
+    if (!on) { if (BGM.src) { bgmFade(0, .6); clearTimeout(BGM.sT); BGM.sT = setTimeout(() => { if (!(BGM.want && !S.music && !document.hidden)) BGM.ctx.suspend().catch(() => { }); }, 700); } return; }
+    if (bgmBusy) return; bgmBusy = true;
+    try {
+      const ctx = bgmCtx(); if (!ctx) return;
+      clearTimeout(BGM.sT);
+      if (ctx.state !== 'running') { try { await ctx.resume(); } catch (e) { } }
+      if (ctx.state !== 'running') return;                    // browsers wait for the first tap
+      if (!(await bgmLoad())) return;
+      if (!BGM.src) {
+        const s = ctx.createBufferSource(), pad = BGM.buf.duration - LOOP > .01 ? Math.min(.05, (BGM.buf.duration - LOOP) / 2) : 0;
+        s.buffer = BGM.buf; s.loop = true; s.loopStart = pad; s.loopEnd = Math.min(BGM.buf.duration, pad + LOOP);
+        s.connect(BGM.gain); s.start(0, pad); BGM.src = s;
+      }
+      bgmFade(.3, 1.5);
+    } finally { bgmBusy = false; }
+  }
+  const bgmWake = () => { if (BGM.want && !S.music && !(BGM.ctx && BGM.ctx.state === 'running' && BGM.src)) bgmUpdate(); };
+  ['pointerdown', 'keydown', 'touchend'].forEach(ev => document.addEventListener(ev, bgmWake, { passive: true }));
+  document.addEventListener('visibilitychange', bgmUpdate);
+  function setBgm(on) { BGM.want = on; store('hoardling-bgm', on ? 'on' : 'off'); bgmUpdate(); }
+  $('bgmBtn').onclick = () => setBgm(!BGM.want);
+  $('bgmSwitch').onchange = () => setBgm($('bgmSwitch').checked);
+  $('bgmSwitch2').onchange = () => setBgm($('bgmSwitch2').checked);
+  $('bgmBtn').setAttribute('aria-pressed', BGM.want);
+
   function setMusic(on) {
     if (S.music === on) return;
-    S.music = on; $('scene').classList.toggle('jam', on);
+    S.music = on; $('scene').classList.toggle('jam', on); $('disc').classList.toggle('spin', on);
     clearInterval(M.notesT); $('notes').innerHTML = '';
     if (on) {
       M.notesT = setInterval(() => {
@@ -476,6 +999,7 @@
       if (S.data && calc().st) setTimeout(() => bubble(JAM[S.data.hoard.species]), 600);
     }
     if (S.data) renderScene();
+    bgmUpdate();
   }
   function luteHint() {
     const seen = store('coin-hoard-lute');
@@ -490,7 +1014,8 @@
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
 
   /* ---------- boot ---------- */
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.data) refresh({ keepSay: true }).catch(() => { }); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearBadge(); if (S.data) refresh({ keepSay: true }).catch(() => { }); } });
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open && S.hoards.some(h => h.id === e.data.open) && e.data.open !== S.id) open(e.data.open); });
   setInterval(() => { if (!document.hidden && S.data && S.store.mode === 'online') refresh({ keepSay: true }).catch(() => { }); }, 60000);
   setInterval(() => { if (S.data && Art.skyMode(new Date().getHours()) !== S.sky) renderScene(); }, 300000);
 
@@ -508,11 +1033,20 @@
     const me = (() => { try { return localStorage.getItem('coin-hoard-me') || ''; } catch (e) { return ''; } })();
     $('cMe').value = me; $('jMe').value = me;
     speciesCards();
-    const join = new URLSearchParams(location.search).get('join');
+    const q = new URLSearchParams(location.search), join = q.get('join');
+    clearBadge(); pushRefresh();
     if (join) { $('jCode').value = join.toUpperCase().slice(0, 6); showWelcome(true); return; }
+    if (q.get('view') === 'glance') document.body.classList.add('glance');
+    if (['ledger', 'party', 'goals', 'stats', 'bestiary', 'settings'].includes(q.get('tab'))) S.tab = q.get('tab');
     let last = null; try { last = localStorage.getItem('coin-hoard-last'); } catch (e) { }
-    const id = (S.hoards.find(h => h.id === last) || S.hoards[0] || {}).id;
-    if (id) { try { await open(id); } catch (e) { $('bootMsg').textContent = 'Couldn’t load your hoard. ' + e.message; $('bootRetry').hidden = false; } }
+    const id = (S.hoards.find(h => h.id === q.get('hoard')) || S.hoards.find(h => h.id === last) || S.hoards[0] || {}).id;
+    if (id) {
+      try { await open(id); } catch (e) { $('bootMsg').textContent = 'Couldn’t load your hoard. ' + e.message; $('bootRetry').hidden = false; return; }
+      if (q.get('do') === 'add') setTimeout(() => $('amt').focus(), 300);
+      if (q.get('do') === 'feed') setTimeout(() => care('feed'), 600);
+      if (S.tab === 'stats') renderStats();
+      if (q.has('hoard') || q.has('do') || q.has('tab')) history.replaceState(null, '', location.pathname + (q.get('view') === 'glance' ? '?view=glance' : ''));
+    }
     else showWelcome();
   }
   $('bootRetry').onclick = boot;

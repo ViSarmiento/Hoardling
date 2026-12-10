@@ -1,5 +1,5 @@
 /* Offline cache for Hoardling. Bump VERSION when you change app files. */
-const VERSION = 'hoardling-v4';
+const VERSION = 'hoardling-v8';
 const SHELL = ['./', './index.html', './styles.css', './art.js', './store.js', './app.js', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -21,4 +21,23 @@ self.addEventListener('fetch', e => {
     // libraries and fonts: cache first
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); return res; })));
   }
+});
+
+// push notifications from the "notify" edge function
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (er) { d = { title: 'Hoardling', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.title || 'Hoardling', { body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', data: { url: d.url || './' } }),
+    self.navigator && self.navigator.setAppBadge ? self.navigator.setAppBadge().catch(() => { }) : null
+  ]));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.location.origin).href;
+  const hoard = new URL(url).searchParams.get('hoard');
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const w = list.find(c => new URL(c.url).origin === self.location.origin);
+    if (w) { w.postMessage({ open: hoard }); return w.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });

@@ -23,7 +23,9 @@
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="17" rx="13" ry="12" fill="#f2c14e" stroke="#3d2a1f" stroke-width="2.5"/><ellipse cx="16" cy="17" rx="8" ry="7" fill="none" stroke="#c9922a" stroke-width="2"/></svg><span>Hoardling</span></div>
   <div class="tools">
     <button class="ghost" id="installBtn" hidden>Install app</button>
+    <button class="iconbtn" id="bgmBtn" type="button" aria-pressed="true" aria-label="Tavern music" title="Tavern music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5a2.5 2.5 0 1 1-2.5-2.5c.4 0 .9.1 1.2.3V5.5l11-2.3v11.8a2.5 2.5 0 1 1-2.5-2.5c.4 0 .9.1 1.2.3V7.3L9.7 8.9z"/><path class="slash" d="M3 3l18 18" stroke-width="2.4" stroke-linecap="round"/></svg></button>
     <label class="sel" id="hoardPick" hidden><span class="sr">Your hoards</span><select id="hoardSel"></select></label>
+    <button class="iconbtn" id="newJarBtn" type="button" aria-label="Start or join another jar" title="New jar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v14h-2zM5 11h14v2H5z"/></svg></button>
   </div>
 </header>
 
@@ -44,6 +46,7 @@
         <label>Creature name<input id="cPet" maxlength="24" autocomplete="off" required></label>
         <label>Hoard name<input id="cName" maxlength="40" placeholder="Our hoard" autocomplete="off"></label>
         <label>Your name<input id="cMe" maxlength="24" autocomplete="nickname" required></label>
+        <label>Saving for<input id="cGoalName" maxlength="40" placeholder="New phone, a trip…" autocomplete="off"></label>
         <label>Savings goal<input id="cGoal" type="number" min="1" step="any" inputmode="decimal" required></label>
         <label>Currency<select id="cCur"></select></label>
         <button class="cta" type="submit">Set the egg in the nest</button>
@@ -72,18 +75,42 @@
         <g id="notes"></g>
         <g id="nestG" class="nest hit" role="button" tabindex="0" aria-label="Pet the egg"></g>
         <g id="chestG" class="mover"><g id="cBack" class="hit" role="button" tabindex="0" aria-label="Pet your creature"></g><g id="chestIn"></g><g id="fx"></g></g>
-        <g id="hearts"></g>
+        <g id="hearts"></g><g id="fx2"></g>
       </svg>
       <div class="bubble" id="bubble" hidden><b id="bName"></b>: <span id="bTxt"></span></div>
     </div>
+    <section class="bard" id="bard" hidden aria-labelledby="npTitle">
+      <div class="bhead">
+        <div class="disc" id="disc" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22.5" fill="#2b2220" stroke="#3d2a1f" stroke-width="2"/><circle cx="24" cy="24" r="19" fill="none" stroke="#ffffff1c" stroke-width=".8"/><circle cx="24" cy="24" r="16.5" fill="none" stroke="#ffffff1c" stroke-width=".8"/><circle cx="24" cy="24" r="14" fill="none" stroke="#ffffff1c" stroke-width=".8"/><circle cx="24" cy="24" r="11.5" fill="none" stroke="#ffffff1c" stroke-width=".8"/><circle cx="24" cy="24" r="8.5" fill="#e9a93a"/><path d="M21 21.5c0-2 1.3-3.3 3-3.3s3 1.3 3 3.3c0 3-3 4.7-3 4.7s-3-1.7-3-4.7z" fill="#8a5a34"/><circle cx="24" cy="24" r="1.4" fill="#2b2220"/></svg></div>
+        <div class="binfo"><p class="lbl" id="npLabel">Bard’s corner</p><h2 id="npTitle">Pick a tune</h2><p class="small" id="npSub">Your songs, a YouTube link or a Spotify link</p></div>
+        <button class="x" id="bHide" type="button" aria-label="Close Bard’s corner">×</button>
+      </div>
+      <div class="bctl" id="npLocal" hidden>
+        <div class="bbtns"><button type="button" class="rb" id="dPrev" aria-label="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button><button type="button" class="rb big" id="dPlay" aria-label="Play or pause"><svg viewBox="0 0 24 24" aria-hidden="true" id="icPlay"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" id="icPause" hidden><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button><button type="button" class="rb" id="dNext" aria-label="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button></div>
+        <input type="range" id="dSeek" min="0" max="1000" value="0" aria-label="Position in song">
+      </div>
+      <div class="embed" id="dEmbed"></div>
+      <div class="brow"><label class="switch"><input type="checkbox" id="bgmSwitch" checked><span>Tavern music when nothing else plays</span></label><button class="ghost danger" id="npStop" type="button" hidden>Stop</button></div>
+      <div class="pills" role="tablist" aria-label="Music source"><button role="tab" type="button" data-src="files" aria-selected="true">Your songs</button><button role="tab" type="button" data-src="youtube" aria-selected="false">YouTube</button><button role="tab" type="button" data-src="spotify" aria-selected="false">Spotify</button></div>
+      <div class="msrc" id="src-files">
+        <div class="sidea"><span>side a</span><label class="btn filebtn">Choose songs<input type="file" id="mFiles" accept="audio/*" multiple></label></div>
+        <ol class="tracks" id="mList"></ol>
+        <p class="small">Songs from your phone or computer play right here and are never uploaded.</p>
+      </div>
+      <form class="msrc" id="src-youtube" hidden><div class="inline"><input class="in" id="mYt" type="url" inputmode="url" placeholder="Paste a YouTube video or playlist link" required aria-label="YouTube link"><button class="btn">Play</button></div><p class="small">The video plays inside this card.</p></form>
+      <form class="msrc" id="src-spotify" hidden><div class="inline"><input class="in" id="mSp" type="url" inputmode="url" placeholder="Paste a Spotify song, album or playlist link" required aria-label="Spotify link"><button class="btn">Load</button></div><p class="small">Full songs when you’re logged in to Spotify, 30-second previews when you’re not. Press play in the player above.</p></form>
+      <p class="err" id="mErr" role="alert"></p>
+    </section>
     <form class="side" id="coinF">
       <div class="who"><div><h2 id="petName"></h2><p id="petStage"></p></div><div class="mood"><span id="moodHearts"></span><small id="moodTxt"></small></div></div>
+      <div class="care" id="care"><button type="button" class="carebtn" id="feedBtn"><span aria-hidden="true">🍖</span><b>Feed</b><small id="feedTxt"></small></button><button type="button" class="carebtn" id="playBtn"><span aria-hidden="true">🧶</span><b>Play</b><small id="playTxt"></small></button><span class="streak" id="streakChip" title="Days in a row with coins added"></span></div>
       <p class="say" id="say" aria-live="polite"></p>
-      <div><p class="lbl">In the jar</p><div class="bal" id="bal"></div></div>
+      <div><p class="lbl">In the jar</p><div class="bal" id="bal"></div><p class="goalline" id="goalLine"></p></div>
       <div><div class="bar" id="bar"><i id="barF"></i></div><p class="small" id="growTxt"></p></div>
       <div class="pills seg" role="group" aria-label="Entry type"><button type="button" id="dIn" aria-pressed="true">Coins in</button><button type="button" id="dOut" aria-pressed="false">Coins out</button></div>
-      <label class="amt"><span id="sym"></span><input id="amt" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Amount"></label>
+      <div class="amtrow"><label class="amt"><span id="sym"></span><input id="amt" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Amount"></label><button type="button" class="countbtn" id="countBtn" title="Count your coins and bills">Count<br>coins</button></div>
       <div class="chips" id="chips"></div>
+      <div class="reasons" id="reasons" hidden role="group" aria-label="Why are coins coming out?"></div>
       <input id="note" class="in" maxlength="80" placeholder="Note (optional)" aria-label="Note" autocomplete="off">
       <p class="err" id="cErr" role="alert"></p>
       <button class="cta" id="go" type="submit">Feed the hoard</button>
@@ -93,6 +120,8 @@
   <nav class="pills tabs" role="tablist" aria-label="Sections">
     <button role="tab" data-tab="ledger" aria-selected="true">Ledger</button>
     <button role="tab" data-tab="party" aria-selected="false">Party</button>
+    <button role="tab" data-tab="goals" aria-selected="false">Goals</button>
+    <button role="tab" data-tab="stats" aria-selected="false">Stats</button>
     <button role="tab" data-tab="bestiary" aria-selected="false">Bestiary</button>
     <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
   </nav>
@@ -100,7 +129,7 @@
   <div class="panel" id="p-ledger">
     <div class="phead"><h2>Ledger</h2><div class="pills mini"><button type="button" id="fAll" aria-pressed="true">Everyone</button><button type="button" id="fMine" aria-pressed="false">Mine</button></div></div>
     <div id="ledger"></div>
-    <div class="row-btns"><button class="btn" id="more" type="button" hidden>Show more</button><button class="btn" id="csv" type="button">Copy as CSV</button></div>
+    <div class="row-btns"><button class="btn" id="more" type="button" hidden>Show more</button><button class="btn" id="csvDl" type="button">Download CSV</button><button class="ghost" id="csv" type="button">Copy as CSV</button></div>
   </div>
 
   <div class="panel" id="p-party" hidden>
@@ -115,8 +144,39 @@
         <div class="code-big" id="invCode"></div>
         <div class="row-btns"><button class="btn" id="copyCode" type="button">Copy code</button><button class="btn" id="shareLink" type="button">Share invite link</button><button class="ghost" id="newCode" type="button" hidden>Make a new code</button></div>
         <label class="me">Your name in this hoard<span class="inline"><input id="myName" class="in" maxlength="24"><button class="btn" id="saveName" type="button">Save</button></span></label>
+        <div class="splitbox" id="splitBox"></div>
       </div>
     </div>
+  </div>
+
+  <div class="panel" id="p-goals" hidden>
+    <div class="two">
+      <div>
+        <h2>Savings goal</h2>
+        <div class="goalcard" id="goalCard"></div>
+        <form class="grid2 goalform" id="goalF">
+          <label>Saving for<input id="gName" class="in" maxlength="40" placeholder="New phone, a trip…"></label>
+          <label>Goal amount<input id="gAmt" class="in" type="number" min="1" step="any" inputmode="decimal"></label>
+          <div class="row-btns"><button class="btn" type="submit">Save goal</button></div>
+        </form>
+        <h2 class="mt">Streak</h2>
+        <div class="streaks" id="streaks"></div>
+      </div>
+      <div>
+        <h2>Challenge</h2>
+        <div id="challenge"></div>
+      </div>
+    </div>
+    <h2 class="mt">Badges</h2>
+    <div class="badges" id="badges"></div>
+  </div>
+
+  <div class="panel" id="p-stats" hidden>
+    <div class="phead"><h2>Stats</h2></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="chartbox"><h3>How much is in the jar</h3><div class="chart" id="balChart"></div></div>
+    <div class="chartbox"><h3>Added each month, by person</h3><div class="legend" id="monthLegend"></div><div class="chart" id="monthChart"></div></div>
+    <div class="chartbox"><h3>Why coins came out</h3><div id="reasonList"></div></div>
   </div>
 
   <div class="panel" id="p-bestiary" hidden><h2>Bestiary</h2><div class="best" id="best"></div></div>
@@ -136,7 +196,14 @@
         <div class="row-btns"><button class="ghost danger" id="leave" type="button"></button></div>
       </div>
       <div>
-        <h2>App</h2>
+        <h2>Notifications</h2>
+        <div id="pushBox"></div>
+        <h2 class="mt">Look and sound</h2>
+        <div class="grid2">
+          <label>Theme<select id="themeSel" class="in"><option value="auto">Match the time of day</option><option value="system">Match my device</option><option value="light">Light</option><option value="dark">Night</option></select></label>
+        </div>
+        <div class="switches"><label class="switch"><input type="checkbox" id="sfxSwitch"><span>Sound effects</span></label><label class="switch"><input type="checkbox" id="bgmSwitch2"><span>Tavern music</span></label></div>
+        <h2 class="mt">App</h2>
         <div id="acct"></div>
         <div id="installBox" class="small"></div>
       </div>
@@ -145,22 +212,23 @@
 </section>
 </main>
 
-<div class="modal" id="music" hidden><div class="mcard bard" role="dialog" aria-labelledby="mH">
-  <div class="mhead"><h2 id="mH">Bard’s corner</h2><button class="x" id="mClose" type="button" aria-label="Close">×</button></div>
-  <p class="small" id="mIntro">Play something while you count your coins.</p>
-  <div class="pills" role="tablist" aria-label="Music source"><button role="tab" type="button" data-src="files" aria-selected="true">Your music</button><button role="tab" type="button" data-src="youtube" aria-selected="false">YouTube</button><button role="tab" type="button" data-src="spotify" aria-selected="false">Spotify</button></div>
-  <div class="msrc" id="src-files"><p class="small">Pick songs from your phone or computer. They play here and are never uploaded.</p><label class="btn filebtn">Choose songs<input type="file" id="mFiles" accept="audio/*" multiple></label><ol class="tracks" id="mList"></ol></div>
-  <form class="msrc" id="src-youtube" hidden><p class="small">Paste a YouTube video or playlist link.</p><div class="inline"><input class="in" id="mYt" type="url" inputmode="url" placeholder="https://youtu.be/…" required aria-label="YouTube link"><button class="btn">Play</button></div></form>
-  <form class="msrc" id="src-spotify" hidden><p class="small">Paste a Spotify song, album or playlist link, then press play in the player. You hear full songs if you’re logged in to Spotify in this browser, otherwise 30-second previews.</p><div class="inline"><input class="in" id="mSp" type="url" inputmode="url" placeholder="https://open.spotify.com/…" required aria-label="Spotify link"><button class="btn">Load</button></div></form>
-  <p class="err" id="mErr" role="alert"></p>
-</div></div>
-<div class="dock" id="dock" hidden>
-  <div class="dhead"><span class="dnote" aria-hidden="true">♪</span><b id="dTitle"></b><button class="x" id="dMin" type="button" aria-label="Hide or show the player">–</button><button class="x" id="dStop" type="button" aria-label="Stop the music">×</button></div>
-  <div id="dEmbed"></div>
-  <div id="dLocal" hidden><audio id="audio" preload="metadata"></audio><div class="dctl"><button type="button" id="dPrev" aria-label="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button><button type="button" id="dPlay" aria-label="Play or pause"><svg viewBox="0 0 24 24" aria-hidden="true" id="icPlay"><path d="M7 5v14l12-7z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" id="icPause" hidden><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><button type="button" id="dNext" aria-label="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button><input type="range" id="dSeek" min="0" max="1000" value="0" aria-label="Position in song"></div></div>
-</div>
+<audio id="audio" preload="metadata"></audio>
 <div class="toast" id="toast" hidden><span id="tTxt"></span><button type="button" id="tUndo">Undo</button></div>
-<div class="modal" id="lvl" hidden><div class="mcard"><svg id="lSvg" viewBox="0 0 10 10"></svg><h2 id="lH"></h2><p id="lP"></p><button class="cta" id="lOk" type="button">Huzzah!</button></div></div>
+<div class="modal" id="lvl" hidden><div class="mcard"><div class="confetti" id="confetti" aria-hidden="true"></div><svg id="lSvg" viewBox="0 0 10 10"></svg><h2 id="lH"></h2><p id="lP"></p><button class="cta" id="lOk" type="button">Huzzah!</button></div></div>
+<div class="modal" id="splitM" hidden><form class="mcard" id="splitF">
+  <h2>Split the saving?</h2>
+  <p>Your party has grown. Do you want everyone to chip in the same amount? Hoardling will show who’s on track and remind people near the end of each period.</p>
+  <div class="grid2"><label>Each person adds<input id="spAmt" class="in" type="number" min="1" step="any" inputmode="decimal" required></label><label>Every<select id="spPer" class="in"><option value="month">Month</option><option value="week">Week</option></select></label></div>
+  <div class="row-btns center"><button class="cta" type="submit">Yes, split it</button><button class="ghost" id="spNo" type="button">No thanks</button></div>
+  <p class="small">You can change this any time on the Party tab.</p>
+</form></div>
+<div class="modal" id="countM" hidden><div class="mcard wide">
+  <h2>Count your coins</h2>
+  <p>Tap + for every coin or bill you drop in.</p>
+  <div class="denoms" id="denoms"></div>
+  <div class="ctotal"><span>Total</span><b id="cTotal"></b></div>
+  <div class="row-btns center"><button class="cta" id="cUse" type="button">Use this amount</button><button class="ghost" id="cReset" type="button">Clear</button><button class="ghost" id="cClose" type="button">Close</button></div>
+</div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
