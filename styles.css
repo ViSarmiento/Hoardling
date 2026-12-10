@@ -1,0 +1,216 @@
+/* VOICE cosy, playful: a tavern corner where your pet guards the party's coin chest
+   IDEA a lo-fi illustrated room card (outlined, soft depth) above a tavern keeper's ledger
+   PICTURE the room: timber wall, arched window with the real time of day, lantern, wanted poster, the chest and creature on the table
+   COLOUR warm cream #f6efe4, ink brown #3d2a1f, coin gold #e9a93a, wax red #c8473a, timber #7a5236
+   TYPE Pirata One (tavern signs, numbers) + Nunito (everything else)
+   LAYOUT laptop: room 2/3 + coin card 1/3, pill tabs, one panel; phone: room, coin card, tabs, panel */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6efe4,#1c1612);--card:light-dark(#fffaf3,#2a211b);--ink:light-dark(#3d2a1f,#f3e7d6);--mut:light-dark(#8a7462,#b9a58f);
+--line:light-dark(#ead9c2,#40342b);--pill:light-dark(#efe4d4,#211a15);--field:light-dark(#fff,#211a15);
+--gold:#e9a93a;--goldD:#b97f1d;--wax:#c8473a;--waxD:#8f2c22;
+--wall:light-dark(#f4ead8,#3b2f26);--wallD:light-dark(#e6d8bf,#33281f);--beam:light-dark(#7a5236,#5a3b27);
+--table:light-dark(#d9a86c,#94643a);--tableD:light-dark(#a8743f,#6d4626);--tableL:light-dark(#c4935a,#84572f);--floor:light-dark(#e7dccb,#251d17);
+--shadow:0 14px 34px light-dark(#7a52361f,#00000066)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2{font-family:"Pirata One",Georgia,serif;font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em}
+h1{font-size:clamp(34px,5vw,48px)}h2{font-size:28px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ink{stroke:#3d2a1f;stroke-width:3px;stroke-linejoin:round;stroke-linecap:round}
+.ink *:not([stroke-width]){vector-effect:non-scaling-stroke}
+.cink{stroke:#4a3d3f;stroke-width:2.6px;stroke-linejoin:round;stroke-linecap:round}
+.cink *:not([stroke-width]){vector-effect:non-scaling-stroke}
+.zzz{font:900 24px Nunito,sans-serif;fill:#4a3d3f;paint-order:stroke;stroke:#fffaf3;stroke-width:5px;animation:zz 2.4s ease-in-out infinite}
+@keyframes zz{0%{opacity:0;transform:translateY(6px)}40%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1180px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}
+.brand{display:flex;align-items:center;gap:8px;font:28px "Pirata One",serif;white-space:nowrap}
+.brand svg{width:30px;height:30px}
+.tools{display:flex;gap:8px;align-items:center}
+.sel select{min-height:44px;border-radius:22px;border:2px solid var(--line);background:var(--card);padding:6px 14px;font-weight:700;max-width:min(46vw,320px)}
+
+/* buttons, fields */
+.btn,.ghost{min-height:44px;border-radius:22px;padding:8px 18px;font-weight:800;border:2px solid var(--line);background:var(--card)}
+.ghost{background:transparent}
+.danger{color:var(--wax);border-color:color-mix(in srgb,var(--wax) 45%,transparent)}
+.cta{min-height:52px;border:0;border-radius:26px;background:var(--gold);color:#3d2a1f;font:24px "Pirata One",serif;padding:6px 22px;box-shadow:inset 0 -4px 0 var(--goldD)}
+.cta.out{background:var(--wax);color:#fff6ea;box-shadow:inset 0 -4px 0 var(--waxD)}
+.cta:disabled{opacity:.6}
+label{display:grid;gap:5px;font-weight:700;font-size:15px}
+input,select{min-height:46px;border-radius:12px;border:2px solid var(--line);background:var(--field);padding:6px 12px;font-size:16px}
+.in{width:100%}
+.err{margin:0;color:var(--wax);font-weight:800;font-size:15px}.err:empty{display:none}
+.small,.hint{margin:0;font-size:14px;color:var(--mut)}
+.lbl{margin:0;font-size:14px;font-weight:800;color:var(--mut)}
+.row-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.pills{display:flex;gap:4px;padding:5px;background:var(--pill);border-radius:999px;width:max-content;max-width:100%;overflow-x:auto}
+.pills button{min-height:42px;border:0;background:transparent;border-radius:999px;padding:6px 18px;font-weight:800;color:var(--mut);white-space:nowrap}
+.pills button[aria-selected=true],.pills button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 2px 8px #7a523622}
+
+/* boot + welcome */
+.boot{text-align:center;padding:90px 16px;color:var(--mut)}
+.spin{width:44px;height:44px;margin:0 auto 14px;border-radius:50%;background:radial-gradient(circle,#f2c14e 0 45%,transparent 46%);border:3px solid #3d2a1f;animation:spin 1.6s ease-in-out infinite}
+@keyframes spin{50%{transform:scaleX(.15)}}
+.welcome{padding:6px max(16px,4vw) 40px}
+.wcard{max-width:960px;margin:0 auto;background:var(--card);border-radius:26px;box-shadow:var(--shadow);padding:clamp(18px,3vw,34px);display:grid;gap:16px}
+.lead{margin:0;color:var(--mut);max-width:60ch}
+.form{display:grid;gap:16px}
+.species{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.species legend{font-weight:800;margin-bottom:8px}
+.sp{border:3px solid var(--line);border-radius:20px;background:var(--wall);padding:8px 10px 12px;text-align:center}
+.sp svg{width:100%;aspect-ratio:1.25;display:block}
+.sp b{font:24px "Pirata One",serif;display:block}
+.sp span{font-size:13px;color:var(--mut)}
+.sp[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 3px #e9a93a55}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.code{text-transform:uppercase;letter-spacing:.2em;font-weight:900}
+.demo{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--pill);border-radius:16px;padding:12px 16px}
+.demo p{margin:0;flex:1 1 280px;font-size:15px}
+
+/* main */
+.app{max-width:1180px;margin:0 auto;padding:4px max(16px,env(safe-area-inset-left)) 48px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:20px;align-items:stretch}
+.scard{background:var(--card);border-radius:26px;box-shadow:var(--shadow);overflow:hidden;position:relative;min-height:340px}
+.scard svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;display:block;overflow:hidden}
+.side{background:var(--card);border-radius:26px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:11px}
+.who{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.who p{margin:2px 0 0;color:var(--mut);font-weight:700;font-size:14px}
+.mood{text-align:right;line-height:1.1}.mood small{display:block;color:var(--mut);font-weight:700;margin-top:2px}
+.mood svg{width:18px;height:16px;margin-left:2px}
+.say{margin:0;background:var(--pill);border-radius:14px 14px 14px 4px;padding:9px 13px;font-size:15px;font-style:italic}
+.bal{font:clamp(44px,5vw,56px)/1 "Pirata One",serif;white-space:nowrap}
+.bar{height:14px;border-radius:8px;background:var(--pill);border:2px solid var(--line);position:relative;margin:4px 0 6px;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#e9a93a,#ffd66b);transition:width .8s}
+.bar b{position:absolute;top:0;bottom:0;width:2px;background:var(--line)}
+.seg{width:100%}.seg button{flex:1}
+.amt{display:flex;align-items:center;border:2px solid var(--line);border-radius:14px;background:var(--field)}
+.amt span{padding-left:14px;font-weight:900;color:var(--mut);white-space:nowrap}
+.amt input{flex:1;border:0;background:transparent;font-size:24px;font-weight:800;min-height:54px}
+.amt input:focus{outline:none}.amt:focus-within{outline:3px solid var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips{flex-wrap:nowrap}.chips button{flex:1;min-height:42px;border-radius:21px;border:2px solid var(--line);background:transparent;padding:4px 6px;font-weight:800;font-size:15px;white-space:nowrap}
+.side .cta{margin-top:auto}
+.tabs{margin:22px auto 16px}
+.panel{background:var(--card);border-radius:26px;box-shadow:var(--shadow);padding:clamp(16px,3vw,28px)}
+.phead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.mini button{min-height:36px;padding:4px 14px;font-size:14px}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px}
+.two h2{margin-bottom:10px}
+
+/* ledger */
+.le{display:grid;grid-template-columns:40px minmax(0,1fr) auto 44px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line)}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;border:2px solid #3d2a1f}
+.le b{display:block;font-weight:800}.le small{color:var(--mut);font-size:13px}
+.le .a{font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.le .a.o{color:var(--wax)}
+.x{width:44px;height:44px;border-radius:12px;border:0;background:transparent;color:var(--mut);font-size:22px;font-weight:700}
+.x:hover{background:var(--pill);color:var(--wax)}
+.x.arm{background:var(--wax);color:#fff;font-size:13px}
+.empty{color:var(--mut);font-style:italic;margin:8px 0}
+
+/* party */
+.pm{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0}
+.pm .nm{font-weight:800}.pm .tag{font-size:12px;font-weight:800;color:var(--mut);margin-left:6px}
+.pm .amtv{font-weight:900;white-space:nowrap;text-align:right}
+.pm .track{grid-column:2/4;height:10px;border-radius:6px;background:var(--pill);overflow:hidden}
+.pm .track i{display:block;height:100%;border-radius:6px}
+.pm .end{display:flex;align-items:center;gap:4px;justify-content:flex-end}.pm .x{width:36px;height:36px}
+.invite{background:var(--pill);border-radius:20px;padding:18px}
+.code-big{font:clamp(40px,6vw,54px)/1.1 "Pirata One",serif;letter-spacing:.12em;margin:10px 0 4px}
+.me{margin-top:18px}.inline{display:flex;gap:8px}.inline input{flex:1}
+
+/* bestiary */
+.best{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:10px}
+.bc{border:2px solid var(--line);border-radius:18px;background:var(--wall);padding:6px 6px 10px;text-align:center}
+.bc svg{width:100%;aspect-ratio:1;display:block}
+.bc.lock svg{filter:grayscale(1) brightness(.3);opacity:.35}
+.bc.now{border-color:var(--gold);box-shadow:0 0 0 3px #e9a93a55}
+.bc b{display:block;font-size:14px;line-height:1.2}.bc span{font-size:12px;color:var(--mut);white-space:nowrap}
+
+/* scene motion */
+.mover{transition:transform 1.3s cubic-bezier(.5,0,.2,1)}
+.still .mover,.still .nest{transition:none}
+.nest{transition:opacity .6s}
+.bob{transform-box:fill-box;transform-origin:50% 100%;animation:breathe 3.4s ease-in-out infinite}
+.bob.egg{animation:rock 4s ease-in-out infinite}
+.bob.hop{animation:hop .6s ease-out}
+.pop{animation:pop .7s cubic-bezier(.3,1.6,.5,1) both}
+.flame{transform-box:fill-box;transform-origin:50% 100%;animation:flick 1.4s ease-in-out infinite alternate}
+.steam path{animation:steam 3s ease-in-out infinite}.steam path+path{animation-delay:1.4s}
+.drop{animation:drop .9s ease-in both}
+.heartfx{animation:rise 1.2s ease-out both}
+@keyframes breathe{50%{transform:scale(1.02,.98)}}
+@keyframes rock{0%,70%,100%{transform:rotate(0)}78%{transform:rotate(-5deg)}86%{transform:rotate(5deg)}93%{transform:rotate(-2deg)}}
+@keyframes hop{30%{transform:translateY(-18px) scale(1.04)}60%{transform:translateY(0) scale(1.06,.94)}}
+@keyframes pop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes flick{to{transform:scale(.9,1.1)}}
+@keyframes steam{0%{opacity:0;transform:translateY(6px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-10px)}}
+@keyframes drop{0%{transform:translateY(-170px);opacity:0}20%{opacity:1}85%{transform:translateY(0);opacity:1}100%{opacity:0}}
+@keyframes rise{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(-60px);opacity:0}}
+
+/* toast + modal */
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#3d2a1f;color:#fff6ea;border-radius:16px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);z-index:9;box-shadow:0 10px 30px #0005}
+.toast button{min-height:40px;border:0;border-radius:12px;background:var(--gold);color:#3d2a1f;font-weight:900;padding:4px 14px}
+.modal{position:fixed;inset:0;background:#1c1612aa;display:grid;place-items:center;padding:16px;z-index:10}
+.mcard{background:var(--card);border-radius:26px;padding:22px;max-width:400px;width:100%;text-align:center;box-shadow:var(--shadow)}
+.mcard svg{width:100%;aspect-ratio:1.2}
+.mcard h2{font-size:36px;margin:6px 0}.mcard p{margin:0 0 16px;color:var(--mut)}
+
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.scard{aspect-ratio:8/5;min-height:0}.two{grid-template-columns:minmax(0,1fr)}.best{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.bubble{font-size:13px;padding:5px 10px;top:3%;border-radius:12px}.species{grid-template-columns:minmax(0,1fr)}.sp{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;text-align:left;gap:8px}.grid3,.grid2{grid-template-columns:minmax(0,1fr)}.scard{aspect-ratio:1.18}.tabs{width:100%}.tabs button{flex:1;padding:6px 8px}}
+
+/* creature behaviours */
+.hit{cursor:pointer;outline:none}
+.hit:focus-visible{filter:drop-shadow(0 0 4px #e9a93a) drop-shadow(0 0 2px #e9a93a)}
+.eyes{transform-box:fill-box;transform-origin:50% 50%;animation:blink 5.2s infinite}
+.sway{transform-box:fill-box;transform-origin:50% 100%;animation:tilt 7s ease-in-out infinite}
+.wag{transform-box:fill-box;transform-origin:0% 100%;animation:wag 2.6s ease-in-out infinite}
+.flap{transform-box:fill-box;transform-origin:100% 100%;animation:flap 3.2s ease-in-out infinite}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}94%{transform:scaleY(.1)}96%{transform:scaleY(1)}}
+@keyframes tilt{0%,100%{transform:rotate(0)}30%{transform:rotate(-3deg)}62%{transform:rotate(2.5deg)}}
+@keyframes wag{50%{transform:rotate(-8deg)}}
+@keyframes flap{50%{transform:rotate(7deg)}}
+.bubble{position:absolute;top:5%;left:50%;transform:translate(-50%,6px);max-width:min(82%,440px);background:#fffaf3;color:#3d2a1f;border:2px solid #4a3d3f;border-radius:16px;padding:8px 14px;font-size:15px;line-height:1.35;box-shadow:0 6px 18px #4a3d3f22;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;z-index:2}
+.bubble.show{opacity:1;transform:translate(-50%,0)}
+.bubble b{color:#8a7462;font-weight:700}
+/* lute + music */
+.lute{transform-box:fill-box;transform-origin:50% 0%}
+#luteG:hover .lute,#luteG:focus-visible .lute{animation:wobble .8s ease-in-out}
+.jam .lute{animation:strum .9s ease-in-out infinite}
+.jam .bob{animation:dance 1s ease-in-out infinite}
+.jam .sway{animation:tilt 2s ease-in-out infinite}
+@keyframes wobble{25%{transform:rotate(-7deg)}70%{transform:rotate(5deg)}}
+@keyframes strum{50%{transform:rotate(-4deg)}}
+@keyframes dance{25%{transform:rotate(-4deg) translateY(-4px)}50%{transform:translateY(0)}75%{transform:rotate(4deg) translateY(-4px)}}
+.note{font:900 24px Nunito,sans-serif;fill:#7a5236;paint-order:stroke;stroke:#fffaf3;stroke-width:4px;animation:floatnote 2.8s ease-out forwards}
+@keyframes floatnote{0%{opacity:0;transform:translate(0,0)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),-110px) rotate(var(--rot))}}
+.hint rect{fill:#fffaf3;stroke:#4a3d3f;stroke-width:2px}.hint text{font:800 13px Nunito,sans-serif;fill:#3d2a1f}
+.hint{animation:hintbob 2s ease-in-out infinite}@keyframes hintbob{50%{transform:translateY(-4px)}}
+.bard{max-width:460px;text-align:left;display:grid;gap:12px}
+.mhead{display:flex;justify-content:space-between;align-items:center}
+.msrc{display:grid;gap:10px}
+.filebtn{display:inline-flex;align-items:center;justify-self:start;position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.tracks{margin:0;padding-left:22px;max-height:200px;overflow:auto;display:grid;gap:2px}
+.tracks button{border:0;background:transparent;text-align:left;padding:6px 4px;border-radius:8px;width:100%;font-weight:700;overflow-wrap:anywhere}
+.tracks button[aria-current=true]{background:var(--pill);color:var(--goldD)}
+.dock{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:min(340px,calc(100% - 32px));background:var(--card);border-radius:20px;box-shadow:0 14px 40px #0004;border:2px solid var(--line);z-index:8;overflow:hidden}
+.dhead{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px}
+.dhead b{flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dhead .x{width:36px;height:36px;font-size:20px}
+.dnote{font-weight:900;color:var(--goldD)}
+#dEmbed iframe{display:block;width:100%;border:0}
+.dock.min #dEmbed,.dock.min #dLocal{height:0;overflow:hidden}
+.dctl{display:flex;align-items:center;gap:6px;padding:0 12px 12px}
+.dctl button{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;flex:none}
+.dctl svg{width:18px;height:18px;fill:currentColor}
+.dctl input{flex:1;min-height:0;padding:0;accent-color:var(--gold)}
+.has-dock .toast{bottom:auto;top:max(16px,env(safe-area-inset-top))}

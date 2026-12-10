@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hoardling</title>
+<meta name="claude:search" content="A savings tracker for a real piggy bank, shared with friends, with a tamagotchi-style pet. Log coins in and out, see who added what, and raise a cute dragon, dire wolf or phoenix that hatches from an egg and grows beside a treasure chest in a cosy illustrated tavern room. Tap the lute to play music. Works as an installable app.">
+<meta name="description" content="A shared savings jar with a pet. Log the coins you drop into your real piggy bank, alone or with friends, and raise a dragon, dire wolf or phoenix from an egg.">
+<meta name="theme-color" content="#f6efe4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1612" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hoardling">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="17" rx="13" ry="12" fill="#f2c14e" stroke="#3d2a1f" stroke-width="2.5"/><ellipse cx="16" cy="17" rx="8" ry="7" fill="none" stroke="#c9922a" stroke-width="2"/></svg><span>Hoardling</span></div>
+  <div class="tools">
+    <button class="ghost" id="installBtn" hidden>Install app</button>
+    <label class="sel" id="hoardPick" hidden><span class="sr">Your hoards</span><select id="hoardSel"></select></label>
+  </div>
+</header>
+
+<main>
+<section id="boot" class="boot"><div class="spin" aria-hidden="true"></div><p id="bootMsg">Lighting the lantern…</p><button class="btn" id="bootRetry" hidden>Try again</button></section>
+
+<section id="welcome" class="welcome" hidden>
+  <div class="wcard">
+    <h1>Raise a creature on your savings</h1>
+    <p class="lead">Every coin you drop into your real jar gets logged here, and it hatches and grows a little beast. Keep it alone or share it with your party.</p>
+    <div class="pills" role="tablist" aria-label="Start or join">
+      <button role="tab" id="wtCreate" aria-selected="true">Start a hoard</button>
+      <button role="tab" id="wtJoin" aria-selected="false">Join with a code</button>
+    </div>
+    <form id="createF" class="form">
+      <fieldset class="species" id="speciesPick"><legend>Pick an egg</legend></fieldset>
+      <div class="grid3">
+        <label>Creature name<input id="cPet" maxlength="24" autocomplete="off" required></label>
+        <label>Hoard name<input id="cName" maxlength="40" placeholder="Our hoard" autocomplete="off"></label>
+        <label>Your name<input id="cMe" maxlength="24" autocomplete="nickname" required></label>
+        <label>Savings goal<input id="cGoal" type="number" min="1" step="any" inputmode="decimal" required></label>
+        <label>Currency<select id="cCur"></select></label>
+        <button class="cta" type="submit">Set the egg in the nest</button>
+      </div>
+    </form>
+    <form id="joinF" class="form" hidden>
+      <div class="grid3">
+        <label>Invite code<input id="jCode" maxlength="6" autocomplete="off" autocapitalize="characters" required placeholder="ABC123" class="code"></label>
+        <label>Your name<input id="jMe" maxlength="24" autocomplete="nickname" required></label>
+        <button class="cta" type="submit">Join the party</button>
+      </div>
+      <p class="hint">Ask whoever started the hoard for the six-letter code on their Party tab.</p>
+    </form>
+    <p class="err" id="wErr" role="alert"></p>
+    <div class="demo" id="demoNote" hidden><p><b>Demo mode.</b> Saved in this browser only, and invites are off until Supabase is connected (see README).</p><button class="btn" id="sampleBtn" type="button">Try a sample party</button></div>
+    <button class="ghost" id="wBack" type="button" hidden>Back to my hoard</button>
+  </div>
+</section>
+
+<section id="app" class="app" hidden>
+  <div class="hero">
+    <div class="scard">
+      <svg id="scene" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid meet" aria-label="Your creature's corner of the tavern">
+        <g id="room"></g><g id="poster"></g><g id="sign"></g>
+        <g id="luteG" class="hit" role="button" tabindex="0" aria-label="Play music on the lute" transform="translate(706 298) rotate(20)"></g>
+        <g id="notes"></g>
+        <g id="nestG" class="nest hit" role="button" tabindex="0" aria-label="Pet the egg"></g>
+        <g id="chestG" class="mover"><g id="cBack" class="hit" role="button" tabindex="0" aria-label="Pet your creature"></g><g id="chestIn"></g><g id="fx"></g></g>
+        <g id="hearts"></g>
+      </svg>
+      <div class="bubble" id="bubble" hidden><b id="bName"></b>: <span id="bTxt"></span></div>
+    </div>
+    <form class="side" id="coinF">
+      <div class="who"><div><h2 id="petName"></h2><p id="petStage"></p></div><div class="mood"><span id="moodHearts"></span><small id="moodTxt"></small></div></div>
+      <p class="say" id="say" aria-live="polite"></p>
+      <div><p class="lbl">In the jar</p><div class="bal" id="bal"></div></div>
+      <div><div class="bar" id="bar"><i id="barF"></i></div><p class="small" id="growTxt"></p></div>
+      <div class="pills seg" role="group" aria-label="Entry type"><button type="button" id="dIn" aria-pressed="true">Coins in</button><button type="button" id="dOut" aria-pressed="false">Coins out</button></div>
+      <label class="amt"><span id="sym"></span><input id="amt" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Amount"></label>
+      <div class="chips" id="chips"></div>
+      <input id="note" class="in" maxlength="80" placeholder="Note (optional)" aria-label="Note" autocomplete="off">
+      <p class="err" id="cErr" role="alert"></p>
+      <button class="cta" id="go" type="submit">Feed the hoard</button>
+    </form>
+  </div>
+
+  <nav class="pills tabs" role="tablist" aria-label="Sections">
+    <button role="tab" data-tab="ledger" aria-selected="true">Ledger</button>
+    <button role="tab" data-tab="party" aria-selected="false">Party</button>
+    <button role="tab" data-tab="bestiary" aria-selected="false">Bestiary</button>
+    <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
+  </nav>
+
+  <div class="panel" id="p-ledger">
+    <div class="phead"><h2>Ledger</h2><div class="pills mini"><button type="button" id="fAll" aria-pressed="true">Everyone</button><button type="button" id="fMine" aria-pressed="false">Mine</button></div></div>
+    <div id="ledger"></div>
+    <div class="row-btns"><button class="btn" id="more" type="button" hidden>Show more</button><button class="btn" id="csv" type="button">Copy as CSV</button></div>
+  </div>
+
+  <div class="panel" id="p-party" hidden>
+    <div class="two">
+      <div>
+        <h2>Who fed the hoard</h2>
+        <div id="board"></div>
+      </div>
+      <div class="invite">
+        <h2>Invite your party</h2>
+        <p class="small" id="invHint">Friends open the app, choose “Join with a code” and type this:</p>
+        <div class="code-big" id="invCode"></div>
+        <div class="row-btns"><button class="btn" id="copyCode" type="button">Copy code</button><button class="btn" id="shareLink" type="button">Share invite link</button><button class="ghost" id="newCode" type="button" hidden>Make a new code</button></div>
+        <label class="me">Your name in this hoard<span class="inline"><input id="myName" class="in" maxlength="24"><button class="btn" id="saveName" type="button">Save</button></span></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="p-bestiary" hidden><h2>Bestiary</h2><div class="best" id="best"></div></div>
+
+  <div class="panel" id="p-settings" hidden>
+    <div class="two">
+      <div>
+        <h2>Hoard</h2>
+        <div class="grid2">
+          <label>Hoard name<input id="sName" class="in" maxlength="40"></label>
+          <label>Creature name<input id="sPet" class="in" maxlength="24"></label>
+          <label>Savings goal<input id="sGoal" class="in" type="number" min="1" step="any" inputmode="decimal"></label>
+          <label>Currency<select id="sCur" class="in"></select></label>
+        </div>
+        <div class="row-btns"><button class="btn" id="sSave" type="button">Save changes</button><button class="ghost" id="newHoard" type="button">Start or join another hoard</button></div>
+        <p class="small">Growth follows the goal, so a bigger goal makes your creature smaller for a while.</p>
+        <div class="row-btns"><button class="ghost danger" id="leave" type="button"></button></div>
+      </div>
+      <div>
+        <h2>App</h2>
+        <div id="acct"></div>
+        <div id="installBox" class="small"></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="modal" id="music" hidden><div class="mcard bard" role="dialog" aria-labelledby="mH">
+  <div class="mhead"><h2 id="mH">Bard’s corner</h2><button class="x" id="mClose" type="button" aria-label="Close">×</button></div>
+  <p class="small" id="mIntro">Play something while you count your coins.</p>
+  <div class="pills" role="tablist" aria-label="Music source"><button role="tab" type="button" data-src="files" aria-selected="true">Your music</button><button role="tab" type="button" data-src="youtube" aria-selected="false">YouTube</button><button role="tab" type="button" data-src="spotify" aria-selected="false">Spotify</button></div>
+  <div class="msrc" id="src-files"><p class="small">Pick songs from your phone or computer. They play here and are never uploaded.</p><label class="btn filebtn">Choose songs<input type="file" id="mFiles" accept="audio/*" multiple></label><ol class="tracks" id="mList"></ol></div>
+  <form class="msrc" id="src-youtube" hidden><p class="small">Paste a YouTube video or playlist link.</p><div class="inline"><input class="in" id="mYt" type="url" inputmode="url" placeholder="https://youtu.be/…" required aria-label="YouTube link"><button class="btn">Play</button></div></form>
+  <form class="msrc" id="src-spotify" hidden><p class="small">Paste a Spotify song, album or playlist link, then press play in the player. You hear full songs if you’re logged in to Spotify in this browser, otherwise 30-second previews.</p><div class="inline"><input class="in" id="mSp" type="url" inputmode="url" placeholder="https://open.spotify.com/…" required aria-label="Spotify link"><button class="btn">Load</button></div></form>
+  <p class="err" id="mErr" role="alert"></p>
+</div></div>
+<div class="dock" id="dock" hidden>
+  <div class="dhead"><span class="dnote" aria-hidden="true">♪</span><b id="dTitle"></b><button class="x" id="dMin" type="button" aria-label="Hide or show the player">–</button><button class="x" id="dStop" type="button" aria-label="Stop the music">×</button></div>
+  <div id="dEmbed"></div>
+  <div id="dLocal" hidden><audio id="audio" preload="metadata"></audio><div class="dctl"><button type="button" id="dPrev" aria-label="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button><button type="button" id="dPlay" aria-label="Play or pause"><svg viewBox="0 0 24 24" aria-hidden="true" id="icPlay"><path d="M7 5v14l12-7z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" id="icPause" hidden><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><button type="button" id="dNext" aria-label="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button><input type="range" id="dSeek" min="0" max="1000" value="0" aria-label="Position in song"></div></div>
+</div>
+<div class="toast" id="toast" hidden><span id="tTxt"></span><button type="button" id="tUndo">Undo</button></div>
+<div class="modal" id="lvl" hidden><div class="mcard"><svg id="lSvg" viewBox="0 0 10 10"></svg><h2 id="lH"></h2><p id="lP"></p><button class="cta" id="lOk" type="button">Huzzah!</button></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="art.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
