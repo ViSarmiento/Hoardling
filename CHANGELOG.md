@@ -4,6 +4,23 @@ All notable changes to Hoardling are listed here, newest first. Version numbers 
 
 The `sw.js` cache name for each release is in brackets. Raise it whenever app files change, so installed copies update.
 
+## [1.3.2] - 2026-12-12 (`hoardling-v15`)
+
+Sign-in on the title screen, and a title screen for invite links. Run `supabase/v5-invite-preview.sql` after pushing.
+
+### Added
+- **Account strip on the title screen**, under the big button:
+  - **New player:** "Already have a hoard? Sign in with email", for someone opening Hoardling on a new phone. New players still need no email: "Begin your hoard" starts them as a guest, as before.
+  - **Guest with jars:** "Playing as a guest on this phone · Save your hoard". Tapping it opens a small card to add an email, so the jars can be opened on any phone.
+  - **Saved account:** "Signed in as v•••@gmail.com · Switch", with the email partly hidden. Switch signs in with another email.
+  - Sign-in is by an emailed link, with no password. Clear messages for an email with no hoard yet, an email that's already used, and too many emails at once.
+- **Invite links get a title screen:** a gold "You're invited!" badge, "Mara invited you to Barkada jar" and that jar's pet at its current stage, with a **Join the party** button. Tavern tab invites say which tab and show a parchment bill, with an **Open the tab** button. A bad or old code shows a plain "You've been invited" instead.
+- **"Sign in first" on invites:** someone who already has Hoardling under an email can sign in before joining, so the new jar lands in their existing account instead of a second guest account. The invite waits for them when they come back from the email link.
+- `supabase/v5-invite-preview.sql`: the invite preview. It needs a real code, shows nothing private, and counts towards the same 10-wrong-codes lock as joining.
+
+### Changed
+- Invite links no longer skip the title screen. Home-screen shortcuts and notification taps still go straight in.
+
 ## [1.3.1] - 2026-12-12 (`hoardling-v14`)
 
 A security update. The app was checked against a list of common attacks on small apps; this release closes the ones that applied. Run `supabase/v4-security.sql` after pushing.
@@ -111,7 +128,8 @@ First version.
 - An installable web app that works offline, ready for PWABuilder to wrap into an Android APK.
 - Supabase database with security rules and live updates (`supabase/schema.sql`).
 
-[1.3.1]: https://github.com/ViSarmiento/hoardling/compare/acf00bf...HEAD
+[1.3.2]: https://github.com/ViSarmiento/hoardling/compare/c2c88df...HEAD
+[1.3.1]: https://github.com/ViSarmiento/hoardling/compare/acf00bf...c2c88df
 [1.3.0]: https://github.com/ViSarmiento/hoardling/compare/f68a163...acf00bf
 [1.2.0]: https://github.com/ViSarmiento/hoardling/compare/487b705...f68a163
 [1.1.0]: https://github.com/ViSarmiento/hoardling/compare/4e53771...487b705

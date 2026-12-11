@@ -2,14 +2,14 @@
 
 A savings jar you share with your party. Log the coins you drop into your real piggy bank, and a dragon, dire wolf or phoenix hatches from its egg and grows as the hoard fills up. Everyone in the hoard sees the same jar, ledger and creature live, along with how much each person added.
 
-**Version 1.3.1** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+**Version 1.3.2** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 You can open `index.html` right away: with no keys in `config.js` it runs in **demo mode**, which saves to that browser only and has invites switched off. To share it with friends, follow the four steps below. None of them need you to write any code.
 
 ## Your setup so far
 
 - **Supabase project:** "Hoardling" in Vi's Databases, hosted in Singapore (`pleegtsbqsqaqxrlvwoa`).
-- **Database:** `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v2-push.sql` and `supabase/v3.sql` have all been run on it. **For 1.3.1, `supabase/v4-security.sql` also has to be run** (the security fixes below). Push the app files first, then run it.
+- **Database:** `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v2-push.sql`, `supabase/v3.sql` and `supabase/v4-security.sql` have all been run on it. **For 1.3.2, `supabase/v5-invite-preview.sql` also has to be run** (it lets invite links show who invited you). Until then invite links show a plainer "You've been invited" screen; everything else works.
 - **Notifications:** the `notify` edge function is deployed. Its signing keys live in Supabase Vault, not in this folder.
 - **Keys:** `config.js` holds the project URL, the publishable key and the public push key.
 
@@ -30,6 +30,7 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 | `supabase/v2-push.sql` | Added in 1.1.0: hourly reminders (pg_cron) and access to the push keys |
 | `supabase/v3.sql` | Added in 1.3.0: the Debt book and Tavern tab tables, their security rules and live updates |
 | `supabase/v4-security.sql` | Added in 1.3.1: limits on guessing codes, flooding and backdating, tab payments the owner confirms, and tighter rules on what can be changed |
+| `supabase/v5-invite-preview.sql` | Added in 1.3.2: the preview an invite link shows on the title screen (who invited you, the jar's pet or the tab's name) |
 | `vercel.json` | Security headers for the website (which sites the app may load from, no framing, and so on) |
 | `.gitignore`, `.vercelignore` | Keep secret files out of GitHub, and keep the Blender and database files off the public website |
 | `supabase/functions/notify/` | Edge function that sends push notifications |
@@ -42,7 +43,7 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 ## 1. Set up Supabase (about 5 minutes)
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql` and click **Run**. Then do the same, in order, with `supabase/v2.sql`, `supabase/v2-push.sql`, `supabase/v3.sql` and `supabase/v4-security.sql`. Running any of them again later is safe.
+2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql` and click **Run**. Then do the same, in order, with `supabase/v2.sql`, `supabase/v2-push.sql`, `supabase/v3.sql`, `supabase/v4-security.sql` and `supabase/v5-invite-preview.sql`. Running any of them again later is safe.
 3. Open **Authentication → Sign In / Providers** and turn on **Allow anonymous sign-ins**. This lets people use the app without making an account first. Leave **Email** on as well, so people can save their account later.
 4. Click **Connect** at the top of your project (or open **Settings → API Keys**). Copy the **Project URL** and the **publishable key**, which starts with `sb_publishable_`, into `config.js`. An older project's legacy `anon` key works too.
 
@@ -135,7 +136,9 @@ Added in 1.1.0 unless noted. The 1.2 and 1.3 look is described under **Look and 
 - **Tavern music:** an original background tune (`audio/tavern.mp3`, made for this app, free to use) starts after your first tap, as browsers require, and loops without a gap. Turn it on or off with the music button in the header or in Bard's corner. It fades out while your own music plays.
 - **Mood** depends on how recently anyone fed the hoard, and drops after a few quiet days.
 - **Party tab:** shows each member's share of all coins added, plus the invite code and an invite link. The owner can remove members or make a new code; their past coins stay in the ledger. Anyone can leave, and only the owner can delete the hoard.
-- **Guest accounts** are tied to one device. In **Settings → App**, add an email to keep your hoards if you switch phones, then use "Email me a link" on the new device.
+- **Guest accounts** are tied to one device. Nobody needs an email to start: the app makes a guest account by itself. The title screen shows which account you're on. A guest sees "Playing as a guest on this phone · Save your hoard" and can add an email right there (or in **Settings → App**), so their jars can be opened on any phone. On a new phone, use "Already have a hoard? Sign in with email". Sign-in is by an emailed link, with no password.
+- **Invite links** open on the title screen: "Mara invited you to Barkada jar" with that jar's pet, or the tab's name for a Tavern tab. Someone who already has Hoardling under an email can tap "Sign in first" so the new jar joins their existing account instead of a new guest one. Home-screen shortcuts and notification taps still skip the title screen.
+- **Supabase's built-in email sender** only sends a few emails an hour. That's plenty for a group of friends; if many people sign up at once, add your own email sender under Authentication → Emails → SMTP in Supabase.
 - **The window** shows the real time of day: a blue sky, a sunset, or a starry night with a moon over the castle.
 
 ## Security
@@ -158,4 +161,4 @@ If you ever move to a different Supabase project, change the project address in 
 ## Good to know
 
 - Free Supabase projects can be paused after a period of no activity. If the app says it can't reach the hoard, open your Supabase dashboard and restore the project.
-- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v14` to `hoardling-v15`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.
+- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v15` to `hoardling-v16`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.

@@ -115,6 +115,7 @@
         return r.data.map(shapeTab);
       },
       async createTab(name, currency, myName) { return ok(await sb.rpc('create_tab', { p_name: name, p_currency: currency, p_my_name: myName })); },
+      async hoardPreview(code) { return found(ok(await sb.rpc('hoard_preview', { p_code: code })), 'No hoard has that invite code.'); },
       async tabPreview(code) { return found(ok(await sb.rpc('tab_preview', { p_code: code })), 'No tavern tab has that code. Check it and try again.'); },
       async joinTab(code, personId, name) { return found(ok(await sb.rpc('join_tab', { p_code: code, p_person: personId || null, p_name: name || '' })), 'No tavern tab has that code. Check it and try again.'); },
       async leaveTab(id) { ok(await sb.rpc('leave_tab', { t: id })); },
@@ -239,6 +240,7 @@
         const id = uuid(); db.tabs.push({ id, name: name || 'Tavern tab', currency, created_by: 'me', invite_code: 'T' + code().slice(1), fronted_by: null, closed: false, created_at: now() });
         db.tabPeople.push({ id: uuid(), tab_id: id, name: myName || 'Me', user_id: 'me', created_at: now() }); save(); return id;
       },
+      async hoardPreview() { throw new Error('Invites need the online version.'); },
       async tabPreview() { throw new Error('Joining a friend’s tab needs the online version. Add your Supabase keys to config.js (see the README).'); },
       async joinTab() { throw new Error('Joining a friend’s tab needs the online version.'); },
       async leaveTab(id) { db.tabPeople.forEach(p => { if (p.tab_id === id && p.user_id === 'me') p.user_id = null; }); save(); },

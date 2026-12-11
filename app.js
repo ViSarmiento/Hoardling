@@ -1284,8 +1284,17 @@
 
   /* ---------- splash, loading and title screens ---------- */
   const LAUNCH = new URLSearchParams(location.search);
-  // a plain launch gets the title screen once per session; shortcuts, invites and notification links go straight in
-  const wantTitle = !['join', 'do', 'tab', 'hoard', 'view', 'bill'].some(k => LAUNCH.has(k)) && (() => { try { return !sessionStorage.getItem('hoardling-title'); } catch (e) { return true; } })();
+  // someone who tapped "Sign in first" on an invite comes back from the email link without it: pick the invite up again
+  if (!LAUNCH.has('join') && !LAUNCH.has('bill')) {
+    try {
+      const p = JSON.parse(localStorage.getItem('hoardling-invite') || 'null'); localStorage.removeItem('hoardling-invite');
+      if (p && /^[A-Z0-9]{6}$/.test(p.code) && Date.now() - p.at < 864e5) LAUNCH.set(p.kind === 'tab' ? 'bill' : 'join', p.code);
+    } catch (e) { }
+  }
+  const codeOf = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  let INVITE = LAUNCH.get('join') ? { kind: 'jar', code: codeOf(LAUNCH.get('join')) } : LAUNCH.get('bill') ? { kind: 'tab', code: codeOf(LAUNCH.get('bill')) } : null;
+  // a plain launch gets the title screen once per session, and every invite link gets it; shortcuts and notification links go straight in
+  const wantTitle = !!INVITE || (!['do', 'tab', 'hoard', 'view'].some(k => LAUNCH.has(k)) && (() => { try { return !sessionStorage.getItem('hoardling-title'); } catch (e) { return true; } })());
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const splashGone = (async () => {
     const sp = $('splash'); if (!sp) return;
@@ -1319,21 +1328,111 @@
     if (c.st === 0) return `<svg viewBox="-110 -150 220 160" aria-hidden="true">${Art.nest()}<g transform="translate(0 -4) scale(1.25)"><g class="bob egg">${Art.egg(sp, clamp(c.f / .05, 0, 1))}</g></g></svg>`;
     return `<svg viewBox="${Art.BOX[sp]}" aria-hidden="true">${Art.creature(sp, c.st, 'open')}</svg>`;
   }
-  function showTitle() {
+  const maskEmail = e => { const [u, d] = String(e).split('@'); return d ? (u[0] || '') + '•••@' + d : String(e); };
+  // the invite's own picture: the jar's pet at its stage (an egg in a nest before it hatches)
+  function beastStage(sp, st) {
+    if (!SP[sp]) return titleStage(null);
+    st = clamp(Math.round(Number(st) || 0), 0, 5);
+    if (st === 0) return `<svg viewBox="-110 -150 220 160" aria-hidden="true">${Art.nest()}<g transform="translate(0 -4) scale(1.25)"><g class="bob egg">${Art.egg(sp, .6)}</g></g></svg>`;
+    return `<svg viewBox="${Art.BOX[sp]}" aria-hidden="true"><g class="bob">${Art.creature(sp, st, 'open')}</g></svg>`;
+  }
+  // a parchment bill with a wax seal and a stack of coins, for tavern tab invites
+  function billArt() {
+    let edge = ''; for (let x = 62, i = 0; x > -62; i++) { x -= 12; edge += `L${Math.max(x, -62)} ${i % 2 ? -2 : -12}`; }
+    const coin = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="22" ry="8" fill="#f2b53a" stroke="#3d2a1f" stroke-width="4"/><path d="M${x - 12} ${y}h24" stroke="#c98a1f" stroke-width="3" stroke-linecap="round"/>`;
+    return `<svg viewBox="-125 -175 250 200" aria-hidden="true"><g class="bob">
+      <path d="M-62 -158H62V-2${edge}L-62 -2Z" fill="#f6e7c8" stroke="#3d2a1f" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M-59.5 -155.5h119v16h-119z" fill="#e9cf9c"/>
+      <g stroke="#b9925e" stroke-width="5" stroke-linecap="round"><path d="M-44 -118h52M28 -118h16M-44 -96h40M28 -96h16M-44 -74h58M28 -74h16"/></g>
+      <path d="M-44 -50h88" stroke="#3d2a1f" stroke-width="3" stroke-dasharray="6 5"/>
+      <g stroke="#8a5a08" stroke-width="7" stroke-linecap="round"><path d="M-44 -32h40M22 -32h22"/></g>
+      ${coin(-80, 6)}${coin(-80, -4)}${coin(-80, -14)}
+      <circle cx="52" cy="-14" r="21" fill="#c8402d" stroke="#3d2a1f" stroke-width="4"/><circle cx="52" cy="-14" r="13" fill="none" stroke="#e0533b" stroke-width="3"/>
+      <path d="M44 -14l6 6 10-12" stroke="#ffd2c4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
+  }
+  // the account strip under the big button: sign in, save a guest account, or who you're signed in as
+  function titleAcct(invite) {
+    const st = S.store, email = st.mode === 'demo' ? '' : st.email();
+    if (email) return `<div class="t-acct"><span aria-hidden="true">✓</span><span>Signed in as <b>${esc(maskEmail(email))}</b></span><span class="mut">·</span><button type="button" class="lk" data-tacct="switch">Switch</button></div>`;
+    if (S.hoards.length) return `<div class="t-acct"><span aria-hidden="true">🛡️</span><span>Playing as a guest on this phone</span><span class="mut">·</span><button type="button" class="lk" data-tacct="save">Save your hoard</button></div>`;
+    return `<div class="t-acct"><span class="mut">${invite ? 'Have Hoardling on another phone?' : 'Already have a hoard?'}</span><button type="button" class="lk" data-tacct="signin">${invite ? 'Sign in first' : 'Sign in with email'}</button></div>`;
+  }
+  function titleForm(kind) {
+    const save = kind === 'save', head = save ? 'Save your hoard' : kind === 'switch' ? 'Sign in with another email' : 'Sign in with email';
+    const say = save ? 'Add your email so you can open your jars on any phone. We send a link to tap. No password.'
+      : 'Type the email your hoard is saved with. We send a link to tap. No password.';
+    return `<form class="t-form" id="tForm" data-kind="${kind}" novalidate><b>${head}</b><p>${say}</p><div class="row"><input id="tEmail" type="email" required autocomplete="email" inputmode="email" placeholder="you@example.com" aria-label="Email"><button class="send" type="submit">Send link</button></div><p class="t-msg" id="tMsg" role="status"></p><button type="button" class="no" data-tacct="close">Not now</button></form>`;
+  }
+  const authMsg = (m, kind) => {
+    m = String(m || '');
+    if (/signups? not allowed|user not found|not.+exist/i.test(m)) return TI && TI.kind ? 'No hoard is saved to that email yet. Tap the big button to join as a guest, then save it with your email.' : 'No hoard is saved to that email yet. Tap “Begin your hoard” to start one, then save it with your email.';
+    if (/rate limit|too many|seconds/i.test(m)) return 'Too many emails were sent just now. Wait a while, then try again.';
+    if (/already.+(registered|exists|use)/i.test(m)) return 'That email already has a hoard. Use “Sign in” with it instead.';
+    if (/invalid.+email|email.+invalid/i.test(m)) return 'That doesn’t look like an email address.';
+    return m || 'Something went wrong. Try again.';
+  };
+  let TI = null;   // the invite the title screen is showing, if any
+  $('tAcct').addEventListener('click', e => {
+    e.stopPropagation();   // taps here never enter the tavern
+    const b = e.target.closest('[data-tacct]'); if (!b) return;
+    const k = b.dataset.tacct;
+    $('tAcct').innerHTML = k === 'close' ? titleAcct(TI) : titleForm(k);
+    $('tHint').hidden = k !== 'close';
+    if (k !== 'close') setTimeout(() => $('tEmail').focus(), 30);
+  });
+  $('tAcct').addEventListener('submit', async e => {
+    e.preventDefault(); e.stopPropagation();
+    const f = e.target, kind = f.dataset.kind, email = $('tEmail').value.trim(), msg = $('tMsg'), btn = f.querySelector('.send');
+    msg.className = 't-msg';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Type your email address first.'; msg.classList.add('bad'); return; }
+    if (S.store.mode === 'demo') { msg.textContent = 'Accounts work once the app is connected to Supabase. In demo mode everything stays in this browser.'; return; }
+    btn.disabled = true; msg.textContent = 'Sending…';
+    try {
+      if (kind === 'save') {
+        await S.store.linkEmail(email);
+        msg.textContent = 'Check your email and tap the link to finish saving. You can keep playing meanwhile.';
+      } else {
+        if (TI) { try { localStorage.setItem('hoardling-invite', JSON.stringify({ kind: TI.kind, code: TI.code, at: Date.now() })); } catch (er) { } }
+        await S.store.emailSignIn(email);
+        msg.textContent = 'Check your email for a link and open it on this phone.' + (TI ? ' Your invite will be waiting.' : '');
+      }
+    } catch (er) { msg.textContent = authMsg(er.message, kind); msg.classList.add('bad'); }
+    finally { btn.disabled = false; }
+  });
+  async function showTitle() {
     try { sessionStorage.setItem('hoardling-title', '1'); } catch (e) { }
-    const t = $('title'), c = S.data ? calc() : null;
+    const inv = INVITE; INVITE = null;   // an invite is shown once; the Hoardling button later shows the plain title screen
+    const pv = inv ? await (S.invP || Promise.resolve(null)) : null;
+    TI = inv;
+    const t = $('title'), c = !inv && S.data ? calc() : null;
     $('tBg').style.backgroundImage = `url(art3d/room-${Art.skyMode(new Date().getHours())}.webp)`;
-    const st = $('tStage'); st.style.position = c ? '' : 'relative'; st.innerHTML = titleStage(c);
-    $('tSub').textContent = c ? `${S.data.hoard.pet_name} is waiting by the hoard` : 'Raise a beast on your savings';
-    $('tGo').textContent = c ? 'Enter the tavern' : 'Begin your hoard';
+    const st = $('tStage'), tag = $('tInv');
+    tag.hidden = !inv; tag.textContent = inv ? (inv.kind === 'tab' ? 'Tavern tab invite' : 'You’re invited!') : '';
+    if (inv && inv.kind === 'jar') {
+      st.style.position = pv ? '' : 'relative'; st.innerHTML = pv ? beastStage(pv.species, pv.stage) : titleStage(null);
+      $('tSub').innerHTML = pv ? `${pv.owner ? esc(pv.owner) + ' invited you' : 'You’re invited'} to <b>${esc(pv.name)}</b>` : 'You’ve been invited to a hoard';
+      $('tGo').textContent = pv && pv.member ? 'Open the jar' : 'Join the party';
+    } else if (inv) {
+      st.style.position = ''; st.innerHTML = billArt();
+      $('tSub').innerHTML = pv ? `${pv.owner ? esc(pv.owner) + ' invited you' : 'You’re invited'} to the tab <b>${esc(pv.name)}</b>` : 'You’ve been invited to a tavern tab';
+      $('tGo').textContent = 'Open the tab';
+    } else {
+      st.style.position = c ? '' : 'relative'; st.innerHTML = titleStage(c);
+      $('tSub').textContent = c ? `${S.data.hoard.pet_name} is waiting by the hoard` : 'Raise a beast on your savings';
+      $('tGo').textContent = c ? 'Enter the tavern' : 'Begin your hoard';
+    }
+    $('tAcct').innerHTML = titleAcct(inv); $('tHint').hidden = true;
     t.hidden = false; t.classList.remove('out'); setTimeout(() => $('tGo').focus({ preventScroll: true }), 50);
     let gone = false;
     const enter = () => {
       if (gone) return; gone = true; SFX.clink();
-      t.classList.add('out'); setTimeout(() => { t.hidden = true; t.classList.remove('out'); $('tStage').innerHTML = ''; }, 720);
+      t.classList.add('out'); setTimeout(() => { t.hidden = true; t.classList.remove('out'); $('tStage').innerHTML = ''; $('tAcct').innerHTML = ''; }, 720);
       document.removeEventListener('keydown', key);
     };
-    const key = e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); enter(); } };
+    const key = e => {
+      if (e.target.closest && e.target.closest('#tAcct')) return;   // typing an email, not entering
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); enter(); }
+    };
     t.onclick = enter; document.addEventListener('keydown', key);
   }
 
@@ -1364,10 +1463,15 @@
     const me = (() => { try { return localStorage.getItem('coin-hoard-me') || ''; } catch (e) { return ''; } })();
     $('cMe').value = me; $('jMe').value = me;
     speciesCards();
-    const q = new URLSearchParams(location.search), join = q.get('join');
-    if (q.get('bill')) { try { localStorage.setItem('hoardling-bill', q.get('bill').toUpperCase().slice(0, 6)); } catch (e) { } history.replaceState(null, '', location.pathname); }
+    const q = LAUNCH, join = INVITE && INVITE.kind === 'jar' ? INVITE.code : '';
+    if (INVITE) S.invP = (INVITE.kind === 'jar' ? S.store.hoardPreview(INVITE.code) : S.store.tabPreview(INVITE.code)).catch(() => null);
+    if (INVITE && INVITE.kind === 'tab') { try { localStorage.setItem('hoardling-bill', INVITE.code); } catch (e) { } }
+    if (q.has('join') || q.has('bill')) history.replaceState(null, '', location.pathname);
     clearBadge(); pushRefresh();
-    if (join) { $('jCode').value = join.toUpperCase().slice(0, 6); showWelcome(true); return; }
+    if (join) {
+      $('jCode').value = join; loadStep(78, 'Setting the table…'); await loadMinimum(); loadStep(100, 'Ready!'); await sleep(350); clearInterval(tipTimer);
+      showWelcome(true); showTitle(); return;
+    }
     if (q.get('view') === 'glance') document.body.classList.add('glance');
     if (TABS.includes(q.get('tab'))) S.tab = q.get('tab');
     let last = null; try { last = localStorage.getItem('coin-hoard-last'); } catch (e) { }
