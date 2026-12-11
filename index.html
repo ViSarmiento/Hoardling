@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="Hoardling">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -71,7 +71,7 @@
     <div class="scard">
       <svg id="scene" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid meet" aria-label="Your creature's corner of the tavern">
         <g id="room"></g><g id="poster"></g><g id="sign"></g>
-        <g id="luteG" class="hit" role="button" tabindex="0" aria-label="Play music on the lute" transform="translate(706 298) rotate(20)"></g>
+        <g id="luteG" class="hit" role="button" tabindex="0" aria-label="Play music on the lute" transform="translate(706 414) scale(.8)"></g>
         <g id="notes"></g>
         <g id="nestG" class="nest hit" role="button" tabindex="0" aria-label="Pet the egg"></g>
         <g id="chestG" class="mover"><g id="cBack" class="hit" role="button" tabindex="0" aria-label="Pet your creature"></g><g id="chestIn"></g><g id="fx"></g></g>
@@ -117,14 +117,18 @@
     </form>
   </div>
 
-  <nav class="pills tabs" role="tablist" aria-label="Sections">
+  <div class="tabbar">
+    <button class="tabnav" id="tabPrev" type="button" aria-label="Previous section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
+  <nav class="pills tabs" role="tablist" aria-label="Sections"><div class="track">
     <button role="tab" data-tab="ledger" aria-selected="true">Ledger</button>
     <button role="tab" data-tab="party" aria-selected="false">Party</button>
     <button role="tab" data-tab="goals" aria-selected="false">Goals</button>
     <button role="tab" data-tab="stats" aria-selected="false">Stats</button>
     <button role="tab" data-tab="bestiary" aria-selected="false">Bestiary</button>
     <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
-  </nav>
+  </div></nav>
+    <button class="tabnav" id="tabNext" type="button" aria-label="Next section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
+  </div>
 
   <div class="panel" id="p-ledger">
     <div class="phead"><h2>Ledger</h2><div class="pills mini"><button type="button" id="fAll" aria-pressed="true">Everyone</button><button type="button" id="fMine" aria-pressed="false">Mine</button></div></div>
@@ -232,6 +236,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script src="art3d/parts.js"></script>
 <script src="art.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>

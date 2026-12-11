@@ -2,32 +2,37 @@
 
 A savings jar you share with your party. Log the coins you drop into your real piggy bank, and a dragon, dire wolf or phoenix hatches from its egg and grows as the hoard fills up. Everyone in the hoard sees the same jar, ledger and creature live, along with how much each person added.
 
+**Version 1.2.0** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+
 You can open `index.html` right away: with no keys in `config.js` it runs in **demo mode**, which saves to that browser only and has invites switched off. To share it with friends, follow the four steps below. None of them need you to write any code.
 
 ## Your setup so far
 
 - **Supabase project:** "Hoardling" in Vi's Databases, hosted in Singapore (`pleegtsbqsqaqxrlvwoa`).
-- **Database:** `supabase/schema.sql` has been run on it. The version 2 update (`supabase/v2.sql` and `supabase/v2-push.sql`) is being applied for you.
+- **Database:** `supabase/schema.sql`, `supabase/v2.sql` and `supabase/v2-push.sql` have all been run on it, including the 1.2.0 security changes in `v2.sql`.
 - **Notifications:** the `notify` edge function is deployed. Its signing keys live in Supabase Vault, not in this folder.
 - **Keys:** `config.js` holds the project URL, the publishable key and the public push key.
 
-**After the version 2 update:** copy this folder into your repo and push. Vercel redeploys on its own.
+**Next:** copy this folder into your repo and push. Vercel redeploys on its own. The repo is on 1.1.0, so this push needs the whole `art3d/` folder and the new `blender/hoardling.blend` as well as the changed files.
 
 ## What's in the folder
 
 | File | What it does |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | The app itself |
-| `art.js` | All the drawings: creatures, eggs, chest and tavern room |
+| `art.js` | Places the pictures in the scene, stacks the creature layers so they move, and draws the poster, sign and goal banner |
+| `art3d/` | Blender renders used in the app: each creature at all 5 stages as moving layers (body, head, tail, wings, crest, and open, happy and sleepy eyes), the eggs, nest, chest at 5 fill levels, the lute in its stand, and the tavern at day, dusk and night |
+| `art3d/parts.js` | Where each creature layer sits and the point it turns around (tail base, shoulders, neck) |
 | `store.js` | Saving and loading, either Supabase or demo mode |
 | `config.js` | **Your Supabase keys go here** |
 | `supabase/schema.sql` | The database: tables, security rules and live updates |
-| `supabase/v2.sql` | Version 2: goals, challenges, split, pet care, reasons, comments, reactions, notification rules |
-| `supabase/v2-push.sql` | Version 2: hourly reminders (pg_cron) and access to the push keys |
+| `supabase/v2.sql` | Added in 1.1.0: goals, challenges, split, pet care, reasons, comments, reactions, notification rules |
+| `supabase/v2-push.sql` | Added in 1.1.0: hourly reminders (pg_cron) and access to the push keys |
 | `supabase/functions/notify/` | Edge function that sends push notifications |
 | `manifest.webmanifest`, `sw.js`, `icons/` | What makes it installable and load offline. Icons and store screenshots are rendered from the 3D scene |
 | `icons/promo-1920x1080.png` | Promo banner for the Play Store "feature graphic" or social posts |
-| `blender/hoardling.blend` | The 3D models (wolf, dragon, phoenix, chest, tavern set). Open in Blender 4.2+ to re-render icons or art |
+| `blender/hoardling.blend` | The 3D models (wolf, dragon, phoenix, chest, eggs, nest, lute, tavern). Text blocks inside it re-render the art: `asset_render.py` (eggs, nest, chest, lute, rooms), `part_render.py` (creature layers) and `room_palette.py` (day, dusk and night colours) |
+| `CHANGELOG.md` | What changed in each version |
 | `vercel.json`, `.well-known/` | Hosting settings |
 
 ## 1. Set up Supabase (about 5 minutes)
@@ -73,7 +78,9 @@ The app is built as an installable web app, so [PWABuilder](https://www.pwabuild
 
 The APK loads your live website, so any change you deploy to Vercel shows up in the app without rebuilding it.
 
-## Version 2 features
+## Features
+
+Added in 1.1.0 unless noted. The 1.2.0 look is described under **Look and feel**.
 
 **Goals and motivation**
 - **Savings goal:** name it ("New phone") on the Goals tab or when you start a hoard. A banner on the chest shows how close you are, and the whole party gets a celebration when the jar reaches it.
@@ -101,19 +108,25 @@ The APK loads your live website, so any change you deploy to Vercel shows up in 
 - **Themes:** match the time of day (night from 7 pm), match your device, light or night.
 - **Sound effects:** a coin clink, an egg crack, a chirp, munching and a fanfare, all made in the browser. They can be switched off in Settings.
 
+**Look and feel (1.2.0)**
+- **3D art:** everything in the room is rendered in Blender. The pets are stacked layers, so they still move: tails wag, wings flap, heads tilt and eyes blink and follow you.
+- **The tavern:** warm candlelight, a chandelier, a big leaded window with hills, a village and a castle outside, bottle shelves, barrels and a balcony.
+- **Medieval style:** one font (Pirata One) everywhere, parchment panels, wooden buttons, a leather tab strip and ink-and-wax charts.
+- **On phones:** arrows on each side of the section title, or a swipe, move between sections. Only the open section is sharp; the others are blurred. Each section unrolls like a scroll.
+
 ## How the app works
 
 - **Growth** is based on the total ever added, compared with the goal. The egg hatches at 5% of the goal, then passes four more stages until the legendary form at 100%. Taking coins out lowers the balance, but the creature never shrinks.
 - **Hatching:** when the egg hatches, the chest slides to the middle of the table and the creature takes its spot beside it.
-- **Behaviours:** the creature blinks, follows your cursor or finger with its eyes, tilts its head and wags its tail (wings flap for the dragon and phoenix). Tap it to pet it: it squints happily, blushes and says something in a speech bubble. Pet it too much and it reacts. When nobody has fed the hoard for over a week, it falls asleep.
-- **The lute:** tap the lute on the wall to open Bard's corner, a player card right under the room with no popups. It has a spinning record, now-playing info, play, skip and a numbered "side a" tracklist for songs from your device (never uploaded). YouTube and Spotify links play inside the same card. Closing the card keeps your own songs playing; closing it during YouTube or Spotify stops them, since those players can't run hidden. Spotify plays full songs only if you're logged in to Spotify in that browser; otherwise it plays 30-second previews.
+- **Behaviours:** the creature blinks, follows your cursor or finger with its eyes, tilts its head (the phoenix sways its crest) and wags its tail. Dragon and phoenix wings flap. Tap it to pet it: it squints happily, blushes and says something in a speech bubble. Pet it too much and it reacts. When nobody has fed the hoard for over a week, it falls asleep.
+- **The lute:** tap the lute in its stand on the counter to open Bard's corner, a player card right under the room with no popups. It has a spinning record, now-playing info, play, skip and a numbered "side a" tracklist for songs from your device (never uploaded). YouTube and Spotify links play inside the same card. Closing the card keeps your own songs playing; closing it during YouTube or Spotify stops them, since those players can't run hidden. Spotify plays full songs only if you're logged in to Spotify in that browser; otherwise it plays 30-second previews.
 - **Tavern music:** an original background tune (`audio/tavern.mp3`, made for this app, free to use) starts after your first tap, as browsers require, and loops without a gap. Turn it on or off with the music button in the header or in Bard's corner. It fades out while your own music plays.
 - **Mood** depends on how recently anyone fed the hoard, and drops after a few quiet days.
 - **Party tab:** shows each member's share of all coins added, plus the invite code and an invite link. The owner can remove members or make a new code; their past coins stay in the ledger. Anyone can leave, and only the owner can delete the hoard.
 - **Guest accounts** are tied to one device. In **Settings → App**, add an email to keep your hoards if you switch phones, then use "Email me a link" on the new device.
-- **The window** shows the real time of day: day, dusk or a starry night.
+- **The window** shows the real time of day: a blue sky, a sunset, or a starry night with a moon over the castle.
 
 ## Good to know
 
 - Free Supabase projects can be paused after a period of no activity. If the app says it can't reach the hoard, open your Supabase dashboard and restore the project.
-- After you change app files, raise `VERSION` in `sw.js` (for example to `hoardling-v5`) so installed copies pick up the change.
+- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v11` to `hoardling-v12`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.

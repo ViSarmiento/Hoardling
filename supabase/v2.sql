@@ -151,13 +151,13 @@ language sql immutable set search_path = public as $$
 $$;
 
 create or replace function public.stage_of(xp numeric, goal numeric) returns int
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select case when xp >= goal then 5 when xp >= goal * .75 then 4 when xp >= goal * .45 then 3
               when xp >= goal * .2 then 2 when xp >= goal * .05 then 1 else 0 end;
 $$;
 
 create or replace function public.stage_name(sp text, st int) returns text
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select (case sp
     when 'dragon'  then array['Pearl egg', 'Wyrmling', 'Drakelet', 'Young dragon', 'Great dragon', 'Elder wyrm']
     when 'wolf'    then array['Moonstone egg', 'Pup', 'Cub', 'Young wolf', 'Dire wolf', 'Frost alpha']
@@ -349,7 +349,8 @@ language sql security definer set search_path = public as $$ delete from push_su
 revoke execute on function public.care_for(uuid, text), public.entry_in(uuid, uuid), public.save_push_sub(text, text, text, text, jsonb),
   public.drop_push_sub(text), public.hoard_streak(uuid, text, uuid) from public, anon;
 grant execute on function public.care_for(uuid, text), public.entry_in(uuid, uuid), public.save_push_sub(text, text, text, text, jsonb),
-  public.drop_push_sub(text), public.hoard_streak(uuid, text, uuid) to authenticated;
+  public.drop_push_sub(text) to authenticated;
+revoke execute on function public.hoard_streak(uuid, text, uuid) from authenticated;
 revoke execute on function public.push_compose(uuid, uuid, text, uuid, text), public.push_reminders(), public.push_forget(text)
   from public, anon, authenticated;
 do $$ begin

@@ -111,13 +111,13 @@
   }
   function grewModal(from, to, byOther) {
     const sp = S.data.hoard.species, st = SP[sp].st, pet = S.data.hoard.pet_name;
-    showModal({ box: '-125 -222 250 232', svg: Art.creature(sp, to, 'happy'), h: from === 0 ? 'The egg hatched!' : `${pet} grew!`,
+    showModal({ box: Art.BOX[sp], svg: Art.creature(sp, to, 'happy'), h: from === 0 ? 'The egg hatched!' : `${pet} grew!`,
       p: (from === 0 ? `Meet ${pet} the ${st[to]}.` : `${pet} is now ${an(st[to])}.`) + (byOther ? ` Thanks to ${byOther}’s coins.` : ''),
       delay: from === 0 ? 1700 : 500, sound: from === 0 ? 'crack' : 'chirp', confetti: to === 5 });
   }
   function goalModal() {
     const h = S.data.hoard, c = calc();
-    showModal({ box: '-125 -222 250 232', svg: c.st ? Art.creature(h.species, c.st, 'happy') : Art.egg(h.species, 1), h: 'Goal reached!',
+    showModal({ box: c.st ? Art.BOX[h.species] : '-70 -120 140 132', svg: c.st ? Art.creature(h.species, c.st, 'happy') : Art.egg(h.species, 1), h: 'Goal reached!',
       p: `${h.goal_name ? h.goal_name + ': ' : ''}${fmt(c.bal)} is in the jar. ${h.pet_name} is doing a happy dance.`, delay: 900, sound: 'fanfare', confetti: true, ok: 'We did it!' });
   }
   $('lOk').onclick = () => { $('lvl').hidden = true; modalQ.shift(); nextModal(); };
@@ -131,7 +131,8 @@
     if (sky !== S.sky) { $('room').innerHTML = Art.room(sky); S.sky = sky; }
     if (!$('luteG').firstChild) $('luteG').innerHTML = `<g class="lute">${Art.lute()}</g>`;
     const mode = S.petUntil > Date.now() ? 'happy' : c.mood === 1 && !S.music ? 'sleep' : 'open';
-    const port = c.st === 0 ? ['-56 -110 112 116', Art.egg(sp, 0)] : [Art.PORTRAIT[sp], Art.creature(sp, c.st, mode === 'sleep' ? 'sleep' : 'open')];
+    Art.preload(sp);
+    const port = c.st === 0 ? ['-62 -114 124 120', Art.egg(sp, 0)] : [Art.PORTRAIT[sp], Art.creature(sp, c.st, mode === 'sleep' ? 'sleep' : 'open')];
     $('poster').innerHTML = Art.poster('', [port[0], port[1], esc(h.pet_name) + ' ♡']);
     const nextPct = c.st < 5 ? Math.floor(clamp((c.xp - c.goal * T[c.st]) / (c.goal * (T[c.st + 1] - T[c.st])), 0, .99) * 100) + '%' : 'MAX';
     $('sign').innerHTML = Art.sign(nextPct, c.st < 5 ? 'to ' + esc(SP[sp].st[c.st + 1]) : 'legendary!');
@@ -225,10 +226,29 @@
     $('hoardPick').hidden = false; $('newJarBtn').hidden = false;
     $('hoardSel').innerHTML = S.hoards.map(x => `<option value="${esc(x.id)}"${x.id === S.id ? ' selected' : ''}>${esc(x.pet_name)} · ${esc(x.name)}</option>`).join('') + '<option value="__new">Start or join another…</option>';
   }
-  function renderTabs() {
+  const TABS = ['ledger', 'party', 'goals', 'stats', 'bestiary', 'settings'];
+  function renderTabs(animate) {
     document.querySelectorAll('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
-    ['ledger', 'party', 'goals', 'stats', 'bestiary', 'settings'].forEach(t => { $('p-' + t).hidden = t !== S.tab; });
+    TABS.forEach(t => { $('p-' + t).hidden = t !== S.tab; });
+    placeTabs();
+    if (animate) { const p = $('p-' + S.tab); p.classList.remove('unroll'); void p.offsetWidth; p.classList.add('unroll'); }
   }
+  // phone carousel: centre the current section; its neighbours peek in, blurred
+  function placeTabs() {
+    const nav = document.querySelector('.tabbar .tabs'), track = nav && nav.querySelector('.track');
+    if (!track) return;
+    if (!matchMedia('(max-width:640px)').matches) { track.style.transform = ''; return; }
+    const W = nav.clientWidth, tw = Math.round(W * .46), i = TABS.indexOf(S.tab);
+    nav.style.setProperty('--tw', tw + 'px');
+    track.style.transform = `translateX(${Math.round(W / 2 - (i * (tw + 4) + tw / 2))}px)`;
+  }
+  function goTab(t) { if (t === S.tab) return; S.tab = t; renderTabs(true); if (S.tab === 'stats') renderStats(); if (S.tab === 'settings') renderPush(); SFX.tick(); }
+  const stepTab = d => goTab(TABS[(TABS.indexOf(S.tab) + d + TABS.length) % TABS.length]);
+  $('tabPrev').onclick = () => stepTab(-1); $('tabNext').onclick = () => stepTab(1);
+  { let x0 = null; const nav = document.querySelector('.tabbar .tabs');
+    nav.addEventListener('pointerdown', e => { x0 = e.clientX; });
+    nav.addEventListener('pointerup', e => { if (x0 != null && Math.abs(e.clientX - x0) > 40) { stepTab(e.clientX < x0 ? 1 : -1); e.preventDefault(); } x0 = null; });
+    window.addEventListener('resize', placeTabs); }
   const owner = () => S.data.hoard.created_by === S.uid;
   function renderLedger() {
     const all = S.data.entries.filter(e => S.filter === 'all' || e.user_id === S.uid), rows = all.slice(0, S.shown);
@@ -272,7 +292,7 @@
   }
   function renderBestiary(c) {
     const sp = S.data.hoard.species;
-    $('best').innerHTML = SP[sp].st.map((nm, i) => `<div class="bc${c.st < i ? ' lock' : ''}${c.st === i ? ' now' : ''}"><svg viewBox="${i ? '-125 -222 250 232' : '-80 -122 160 130'}">${i ? Art.creature(sp, i, 'open') : Art.nest() + Art.egg(sp, 0)}</svg><b>${c.st < i ? '???' : esc(nm)}</b><span>${i ? 'at ' + esc(fmt(c.goal * T[i])) : 'start'}</span></div>`).join('');
+    $('best').innerHTML = SP[sp].st.map((nm, i) => `<div class="bc${c.st < i ? ' lock' : ''}${c.st === i ? ' now' : ''}"><svg viewBox="${i ? Art.BOX[sp] : '-85 -125 170 160'}">${i ? Art.creature(sp, i, 'open') : Art.nest() + Art.egg(sp, 0)}</svg><b>${c.st < i ? '???' : esc(nm)}</b><span>${i ? 'at ' + esc(fmt(c.goal * T[i])) : 'start'}</span></div>`).join('');
   }
   function renderSettings() {
     const h = S.data.hoard;
@@ -453,7 +473,7 @@
       const grid = [0, .25, .5, .75, 1].map(f => { const v = vmax * f, y = Y(v).toFixed(1); return `<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" class="gl"/><text x="${P.l - 8}" y="${+y + 4}" text-anchor="end" class="ax">${esc(fmt(Math.round(v)))}</text>`; }).join('');
       const goalY = c.goal <= vmax ? `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(c.goal).toFixed(1)}" y2="${Y(c.goal).toFixed(1)}" class="goal"/><text x="${W - P.r}" y="${(Y(c.goal) - 6).toFixed(1)}" text-anchor="end" class="ax">Goal</text>` : '';
       const lbl = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      box.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="Amount in the jar over time, now ${esc(fmt(run))}">${grid}${goalY}<path d="${d} L${X(t1).toFixed(1)} ${Y(0)} Z" class="area"/><path d="${d}" class="line"/><text x="${P.l}" y="${Hh - 8}" class="ax">${lbl(t0)}</text><text x="${W - P.r}" y="${Hh - 8}" text-anchor="end" class="ax">Today</text><line class="xh" y1="${P.t}" y2="${Hh - P.b}" x1="-10" x2="-10"/><circle class="dot" r="5" cx="-10" cy="-10"/></svg>`;
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="Amount in the jar over time, now ${esc(fmt(run))}"><defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#e9a93a" opacity=".16"/><line x1="0" y1="0" x2="0" y2="7" stroke="#c98a1f" stroke-width="2" opacity=".55"/></pattern></defs>${grid}${goalY}<path d="${d} L${X(t1).toFixed(1)} ${Y(0)} Z" class="area"/><path d="${d}" class="line"/><text x="${P.l}" y="${Hh - 8}" class="ax">${lbl(t0)}</text><text x="${W - P.r}" y="${Hh - 8}" text-anchor="end" class="ax">Today</text><line class="xh" y1="${P.t}" y2="${Hh - P.b}" x1="-10" x2="-10"/><circle class="dot" r="5" cx="-10" cy="-10"/></svg>`;
       const svg = box.querySelector('svg');
       svg.onpointermove = ev => {
         const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, t = t0 + (x - P.l) / (W - P.l - P.r) * (t1 - t0);
@@ -659,7 +679,7 @@
 
   /* ---------- welcome ---------- */
   function speciesCards() {
-    $('speciesPick').innerHTML = '<legend>Pick an egg</legend>' + Object.entries(SP).map(([k, o]) => `<button type="button" class="sp" data-sp="${k}" aria-pressed="${k === S.species}"><svg viewBox="-135 -210 270 222">${Art.creature(k, 4, 'happy')}<g transform="translate(96 0) scale(.55)">${Art.egg(k, 0)}</g></svg><div><b>${o.t}</b><span>${o.blurb}</span></div></button>`).join('');
+    $('speciesPick').innerHTML = '<legend>Pick an egg</legend>' + Object.entries(SP).map(([k, o]) => `<button type="button" class="sp" data-sp="${k}" aria-pressed="${k === S.species}"><svg viewBox="-170 -250 340 262">${Art.creature(k, 4, 'happy')}<g transform="translate(128 0) scale(.55)">${Art.egg(k, 0)}</g></svg><div><b>${o.t}</b><span>${o.blurb}</span></div></button>`).join('');
     if (!$('cPet').value || Object.values(SP).some(o => o.nm === $('cPet').value)) $('cPet').value = SP[S.species].nm;
   }
   function wTab(join) {
@@ -744,7 +764,7 @@
   $('scene').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#luteG,#cBack,#nestG')) { e.preventDefault(); sceneAct(e); } });
 
   /* ---------- tabs + panels ---------- */
-  document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { S.tab = b.dataset.tab; renderTabs(); if (S.tab === 'stats') renderStats(); if (S.tab === 'settings') renderPush(); } };
+  document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) goTab(b.dataset.tab); };
   $('fAll').onclick = () => { S.filter = 'all'; S.shown = 30; renderLedger(); };
   $('fMine').onclick = () => { S.filter = 'mine'; S.shown = 30; renderLedger(); };
   $('more').onclick = () => { S.shown += 50; renderLedger(); };
