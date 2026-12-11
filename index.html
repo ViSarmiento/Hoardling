@@ -19,8 +19,11 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div id="splash" class="splash" aria-hidden="true">
+  <div class="sp-in"><img src="icons/icon-192.png" alt="" width="120" height="120"><h1>Hoardling</h1><p>A tavern for your coins</p></div>
+</div>
 <header class="top">
-  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="17" rx="13" ry="12" fill="#f2c14e" stroke="#3d2a1f" stroke-width="2.5"/><ellipse cx="16" cy="17" rx="8" ry="7" fill="none" stroke="#c9922a" stroke-width="2"/></svg><span>Hoardling</span></div>
+  <button class="brand" id="brandBtn" type="button" title="Title screen"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="17" rx="13" ry="12" fill="#f2c14e" stroke="#3d2a1f" stroke-width="2.5"/><ellipse cx="16" cy="17" rx="8" ry="7" fill="none" stroke="#c9922a" stroke-width="2"/></svg><span>Hoardling</span></button>
   <div class="tools">
     <button class="ghost" id="installBtn" hidden>Install app</button>
     <button class="iconbtn" id="bgmBtn" type="button" aria-pressed="true" aria-label="Tavern music" title="Tavern music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5a2.5 2.5 0 1 1-2.5-2.5c.4 0 .9.1 1.2.3V5.5l11-2.3v11.8a2.5 2.5 0 1 1-2.5-2.5c.4 0 .9.1 1.2.3V7.3L9.7 8.9z"/><path class="slash" d="M3 3l18 18" stroke-width="2.4" stroke-linecap="round"/></svg></button>
@@ -30,7 +33,26 @@
 </header>
 
 <main>
-<section id="boot" class="boot"><div class="spin" aria-hidden="true"></div><p id="bootMsg">Lighting the lantern…</p><button class="btn" id="bootRetry" hidden>Try again</button></section>
+<section id="boot" class="boot" aria-live="polite">
+  <div class="ld">
+    <div class="ld-coins" aria-hidden="true"><span></span><span></span><span></span></div>
+    <p class="ld-msg" id="bootMsg">Lighting the lantern…</p>
+    <div class="ld-bar" id="bootBar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+    <p class="ld-tip" id="bootTip"></p>
+    <button class="btn" id="bootRetry" hidden>Try again</button>
+  </div>
+</section>
+<section id="title" class="title" hidden aria-label="Title screen">
+  <div class="t-bg" id="tBg"></div>
+  <div class="t-in">
+    <h1 class="t-logo">Hoardling</h1>
+    <p class="t-sub" id="tSub">A tavern for your coins</p>
+    <div class="t-stage" id="tStage"></div>
+    <button class="cta t-go" id="tGo" type="button">Enter the tavern</button>
+    <p class="t-hint">or tap anywhere</p>
+  </div>
+  <p class="t-ver">Version 1.3.0</p>
+</section>
 
 <section id="welcome" class="welcome" hidden>
   <div class="wcard">
@@ -124,6 +146,8 @@
     <button role="tab" data-tab="party" aria-selected="false">Party</button>
     <button role="tab" data-tab="goals" aria-selected="false">Goals</button>
     <button role="tab" data-tab="stats" aria-selected="false">Stats</button>
+    <button role="tab" data-tab="debts" aria-selected="false">Debts</button>
+    <button role="tab" data-tab="tavern" aria-selected="false">Tavern tab</button>
     <button role="tab" data-tab="bestiary" aria-selected="false">Bestiary</button>
     <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
   </div></nav>
@@ -185,6 +209,37 @@
 
   <div class="panel" id="p-bestiary" hidden><h2>Bestiary</h2><div class="best" id="best"></div></div>
 
+  <div class="panel" id="p-debts" hidden>
+    <div class="two">
+      <div>
+        <h2>Debt book</h2>
+        <p class="small">Who borrowed coins from you, and what they’ve paid back. Only you can see this page.</p>
+        <div class="debtsum" id="debtSum"></div>
+        <div id="debtList"></div>
+      </div>
+      <div>
+        <h2>Lend coins</h2>
+        <form class="dform" id="lendF">
+          <label>Who borrowed<input id="lWho" class="in" maxlength="40" list="debtNames" required placeholder="Their name"></label>
+          <datalist id="debtNames"></datalist>
+          <div class="grid2">
+            <label>Amount<input id="lAmt" class="in" type="number" min="0.01" step="any" inputmode="decimal" required></label>
+            <label>Date<input id="lWhen" class="in" type="date"></label>
+          </div>
+          <label>What for (optional)<input id="lNote" class="in" maxlength="80" placeholder="Lunch, fare, a ticket…"></label>
+          <div class="row-btns"><button class="btn" type="submit">Write it in the book</button></div>
+          <p class="err" id="lErr" role="alert"></p>
+        </form>
+        <p class="small mt">Tap a name to log a repayment, lend more or see the history. Paid-off debts move to “Settled”.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="p-tavern" hidden>
+    <div id="tabTop" class="tabtop"></div>
+    <div id="tabBody"></div>
+  </div>
+
   <div class="panel" id="p-settings" hidden>
     <div class="two">
       <div>
@@ -208,6 +263,7 @@
         </div>
         <div class="switches"><label class="switch"><input type="checkbox" id="sfxSwitch"><span>Sound effects</span></label><label class="switch"><input type="checkbox" id="bgmSwitch2"><span>Tavern music</span></label></div>
         <h2 class="mt">App</h2>
+        <div class="row-btns"><button class="ghost" id="toTitle" type="button">Back to the title screen</button></div>
         <div id="acct"></div>
         <div id="installBox" class="small"></div>
       </div>

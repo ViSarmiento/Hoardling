@@ -1,5 +1,5 @@
 /* Offline cache for Hoardling. Bump VERSION when you change app files. */
-const VERSION = 'hoardling-v11';
+const VERSION = 'hoardling-v13';
 const SHELL = ['./', './index.html', './styles.css', './art3d/parts.js', './art.js', './store.js', './app.js', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {

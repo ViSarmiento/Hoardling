@@ -6,7 +6,7 @@
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
   const SP = {
-    dragon: { t: 'Dragon', nm: 'Ember', st: ['Pearl egg', 'Wyrmling', 'Drakelet', 'Young dragon', 'Great dragon', 'Elder wyrm'], blurb: 'Sits on gold. Grows antlers, wings and a crown.' },
+    dragon: { t: 'Dragon', nm: 'Lilac', st: ['Amethyst egg', 'Wyrmling', 'Drakelet', 'Young dragon', 'Great dragon', 'Elder wyrm'], blurb: 'A lilac dragon that sits on gold. Grows horns, wings and a crown.' },
     wolf: { t: 'Dire wolf', nm: 'Fenrick', st: ['Moonstone egg', 'Pup', 'Cub', 'Young wolf', 'Dire wolf', 'Frost alpha'], blurb: 'Loyal to the pack. Grows a thick silver mane.' },
     phoenix: { t: 'Phoenix', nm: 'Cinder', st: ['Cinder egg', 'Chick', 'Fledgling', 'Firebird', 'Phoenix', 'Sunborn phoenix'], blurb: 'Born of embers. Grows wings of living flame.' }
   };
@@ -226,11 +226,11 @@
     $('hoardPick').hidden = false; $('newJarBtn').hidden = false;
     $('hoardSel').innerHTML = S.hoards.map(x => `<option value="${esc(x.id)}"${x.id === S.id ? ' selected' : ''}>${esc(x.pet_name)} · ${esc(x.name)}</option>`).join('') + '<option value="__new">Start or join another…</option>';
   }
-  const TABS = ['ledger', 'party', 'goals', 'stats', 'bestiary', 'settings'];
+  const TABS = ['ledger', 'party', 'goals', 'stats', 'debts', 'tavern', 'bestiary', 'settings'];
   function renderTabs(animate) {
     document.querySelectorAll('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
     TABS.forEach(t => { $('p-' + t).hidden = t !== S.tab; });
-    placeTabs();
+    placeTabs(); tabEnds();
     if (animate) { const p = $('p-' + S.tab); p.classList.remove('unroll'); void p.offsetWidth; p.classList.add('unroll'); }
   }
   // phone carousel: centre the current section; its neighbours peek in, blurred
@@ -238,17 +238,26 @@
     const nav = document.querySelector('.tabbar .tabs'), track = nav && nav.querySelector('.track');
     if (!track) return;
     if (!matchMedia('(max-width:640px)').matches) { track.style.transform = ''; return; }
-    const W = nav.clientWidth, tw = Math.round(W * .46), i = TABS.indexOf(S.tab);
+    const W = nav.clientWidth, i = TABS.indexOf(S.tab);
+    if (!W) return;  // not laid out yet (hidden screen): the resize observer places it once it has a width
+    const tw = Math.round(W * .46);
     nav.style.setProperty('--tw', tw + 'px');
+    nav.scrollLeft = 0;
     track.style.transform = `translateX(${Math.round(W / 2 - (i * (tw + 4) + tw / 2))}px)`;
   }
-  function goTab(t) { if (t === S.tab) return; S.tab = t; renderTabs(true); if (S.tab === 'stats') renderStats(); if (S.tab === 'settings') renderPush(); SFX.tick(); }
-  const stepTab = d => goTab(TABS[(TABS.indexOf(S.tab) + d + TABS.length) % TABS.length]);
+  function goTab(t) { if (t === S.tab) return; S.tab = t; renderTabs(true); sectionData(); SFX.tick(); }
+  function sectionData() { if (S.tab === 'stats') renderStats(); if (S.tab === 'settings') renderPush(); if (S.tab === 'debts') loadDebts(); if (S.tab === 'tavern') { if (TT.mode === 'join' && TT.preview) renderTavern(); else loadTabs(); } }
+  // the carousel stops at the ends instead of wrapping round
+  const stepTab = d => { const j = TABS.indexOf(S.tab) + d; if (j >= 0 && j < TABS.length) goTab(TABS[j]); };
+  function tabEnds() { const i = TABS.indexOf(S.tab); $('tabPrev').disabled = i <= 0; $('tabNext').disabled = i >= TABS.length - 1; }
   $('tabPrev').onclick = () => stepTab(-1); $('tabNext').onclick = () => stepTab(1);
   { let x0 = null; const nav = document.querySelector('.tabbar .tabs');
     nav.addEventListener('pointerdown', e => { x0 = e.clientX; });
     nav.addEventListener('pointerup', e => { if (x0 != null && Math.abs(e.clientX - x0) > 40) { stepTab(e.clientX < x0 ? 1 : -1); e.preventDefault(); } x0 = null; });
-    window.addEventListener('resize', placeTabs); }
+    nav.addEventListener('pointercancel', () => { x0 = null; });
+    // tapping or focusing a tab makes the browser scroll the strip; the carousel does its own positioning
+    nav.addEventListener('scroll', () => { if (nav.scrollLeft && matchMedia('(max-width:640px)').matches) nav.scrollLeft = 0; });
+    if (window.ResizeObserver) new ResizeObserver(placeTabs).observe(nav); else window.addEventListener('resize', placeTabs); }
   const owner = () => S.data.hoard.created_by === S.uid;
   function renderLedger() {
     const all = S.data.entries.filter(e => S.filter === 'all' || e.user_id === S.uid), rows = all.slice(0, S.shown);
@@ -672,7 +681,8 @@
     try { localStorage.setItem('coin-hoard-last', id); } catch (e) { }
     await refresh();
     if (!S.data) return;
-    show('app'); window.scrollTo(0, 0); luteHint(); if (S.tab === 'settings') renderPush();
+    show('app'); window.scrollTo(0, 0); luteHint(); if (S.tab === 'settings' || S.tab === 'debts' || S.tab === 'tavern') sectionData();
+    pendingBill();
     S.unsub = S.store.subscribe(id, soon);
   }
   function show(which) { ['boot', 'welcome', 'app'].forEach(s => { $(s).hidden = s !== which; }); }
@@ -1039,35 +1049,336 @@
   setInterval(() => { if (!document.hidden && S.data && S.store.mode === 'online') refresh({ keepSay: true }).catch(() => { }); }, 60000);
   setInterval(() => { if (S.data && Art.skyMode(new Date().getHours()) !== S.sky) renderScene(); }, 300000);
 
+  /* ---------- tap twice to confirm ---------- */
+  let armKey = null, armT = 0;
+  function confirmTap(b, key, label = 'Sure?') {
+    if (armKey === key) { armKey = null; clearTimeout(armT); return true; }
+    document.querySelectorAll('[data-label].arm').forEach(x => { x.classList.remove('arm'); x.textContent = x.dataset.label; });
+    clearTimeout(armT); armKey = key; b.dataset.label = b.textContent; b.classList.add('arm'); b.textContent = label;
+    armT = setTimeout(() => { armKey = null; b.classList.remove('arm'); b.textContent = b.dataset.label; }, 4000);
+    return false;
+  }
+  const money = v => Math.round(v * 100) / 100;
+  const amountOf = el => { const v = money(parseFloat(el.value)); return v > 0 && v < 1e12 ? v : 0; };
+  const todayISO = () => isoDay(new Date());
+  const whenISO = day => { if (!day || day === todayISO()) return null; const d = new Date(day + 'T12:00:00'); return isNaN(d) ? null : d.toISOString(); };
+
+  /* ---------- debt book ---------- */
+  const DB = { list: null, open: null, err: '' };
+  const debtLent = d => d.entries.filter(e => e.kind === 'lend').reduce((a, e) => a + e.amount, 0);
+  const debtBal = d => money(d.entries.reduce((a, e) => a + (e.kind === 'lend' ? e.amount : -e.amount), 0));
+  async function loadDebts() {
+    try { DB.list = await S.store.listDebts(); DB.err = ''; } catch (e) { DB.list = DB.list || []; DB.err = e.message; }
+    renderDebts();
+  }
+  function debtCard(d) {
+    const c = d.currency, bal = debtBal(d), lent = debtLent(d), paid = money(lent - bal), owed = bal > 0.004, open = DB.open === d.id;
+    const pct = lent ? clamp(paid / lent, 0, 1) * 100 : 100;
+    const hist = d.entries.slice().reverse().map(e => `<li><span class="k ${e.kind}">${e.kind === 'lend' ? 'Lent' : 'Paid back'}</span><span class="w">${esc(e.note || (e.kind === 'lend' ? 'Borrowed' : 'Repayment'))}<small>${esc(dateTxt(e.created_at))}</small></span><b class="${e.kind}">${e.kind === 'lend' ? '+' : '−'}${esc(fmt(e.amount, c))}</b><button type="button" class="x sm" data-dedel="${esc(e.id)}" aria-label="Remove this line">×</button></li>`).join('');
+    const body = !open ? '' : `<div class="dbody">
+      ${owed ? `<form class="inline2" data-drepay="${esc(d.id)}"><label>Paid back<input class="in" name="amt" type="number" min="0.01" step="any" inputmode="decimal" placeholder="${esc(String(bal))}" required></label><label>Note<input class="in" name="note" maxlength="80" placeholder="Cash, GCash…"></label><button class="btn">Log payment</button></form>
+      <div class="row-btns"><button type="button" class="cta sm" data-dfull="${esc(d.id)}">Paid in full (${esc(fmt(bal, c))})</button></div>` : '<p class="small">All paid back. 🎉</p>'}
+      <form class="inline2" data-dlend="${esc(d.id)}"><label>Lend more<input class="in" name="amt" type="number" min="0.01" step="any" inputmode="decimal" required></label><label>What for<input class="in" name="note" maxlength="80"></label><button class="btn">Add</button></form>
+      <h3>History</h3><ul class="dhist">${hist || '<li class="empty">Nothing yet.</li>'}</ul>
+      <div class="row-btns"><button type="button" class="ghost danger" data-ddel="${esc(d.id)}">Remove ${esc(d.name)} from the book</button></div>
+    </div>`;
+    return `<div class="debt${owed ? '' : ' settled'}${open ? ' open' : ''}">
+      <button type="button" class="dhead" data-dopen="${esc(d.id)}" aria-expanded="${open}"><span class="av" style="background:${colorOf(d.id)}">${esc((d.name[0] || '?').toUpperCase())}</span>
+        <span class="dnm"><b>${esc(d.name)}</b><small>${owed ? `Lent ${esc(fmt(lent, c))} · paid back ${esc(fmt(paid, c))}` : `Settled · ${esc(fmt(lent, c))} paid back`}</small></span>
+        <span class="dbal${owed ? '' : ' ok'}">${owed ? esc(fmt(bal, c)) : '✓'}</span></button>
+      <div class="track"><i style="width:${pct}%"></i></div>${body}</div>`;
+  }
+  function renderDebts() {
+    if (!DB.list) { $('debtList').innerHTML = '<p class="empty">Opening the book…</p>'; $('debtSum').innerHTML = ''; return; }
+    if (!$('lWhen').value) $('lWhen').value = todayISO();
+    if (DB.err) { $('debtSum').innerHTML = ''; $('debtList').innerHTML = `<p class="err">${esc(DB.err)}</p>`; return; }
+    const owing = DB.list.filter(d => debtBal(d) > 0.004), done = DB.list.filter(d => debtBal(d) <= 0.004), tot = {};
+    owing.forEach(d => { tot[d.currency] = (tot[d.currency] || 0) + debtBal(d); });
+    const sums = Object.entries(tot).map(([c, v]) => esc(fmt(v, c))).join(' + ') || esc(fmt(0));
+    $('debtSum').innerHTML = `<span class="lbl">Owed to you</span><b>${sums}</b><span class="small">${owing.length ? `${owing.length} ${owing.length === 1 ? 'person still owes' : 'people still owe'} you` : 'Nobody owes you anything. A clean book!'}</span>`;
+    $('debtNames').innerHTML = DB.list.map(d => `<option value="${esc(d.name)}">`).join('');
+    $('debtList').innerHTML = (owing.length ? owing.sort((a, b) => debtBal(b) - debtBal(a)).map(debtCard).join('') : '<p class="empty">No open debts.</p>')
+      + (done.length ? `<h3 class="mt">Settled</h3>${done.map(debtCard).join('')}` : '');
+  }
+  $('lendF').onsubmit = async e => {
+    e.preventDefault(); $('lErr').textContent = '';
+    const who = $('lWho').value.trim(), amt = amountOf($('lAmt')), note = $('lNote').value.trim();
+    if (!who || !amt) { $('lErr').textContent = 'Add a name and an amount.'; return; }
+    try {
+      let d = (DB.list || []).find(x => x.name.toLowerCase() === who.toLowerCase());
+      const id = d ? d.id : await S.store.addDebt({ name: who, note, currency: cur() });
+      await S.store.addDebtEntry(id, 'lend', amt, note, whenISO($('lWhen').value));
+      $('lAmt').value = ''; $('lNote').value = ''; $('lWho').value = ''; $('lWhen').value = todayISO();
+      DB.open = id; SFX.out(); toast(`Wrote down ${fmt(amt)} lent to ${who}`); await loadDebts();
+    } catch (er) { $('lErr').textContent = er.message; }
+  };
+  $('debtList').addEventListener('click', async e => {
+    const o = e.target.closest('[data-dopen]'); if (o) { DB.open = DB.open === o.dataset.dopen ? null : o.dataset.dopen; renderDebts(); return; }
+    const f = e.target.closest('[data-dfull]');
+    if (f) { const d = DB.list.find(x => x.id === f.dataset.dfull), bal = debtBal(d); try { await S.store.addDebtEntry(d.id, 'repay', bal, 'Paid in full'); SFX.fanfare(); toast(`${d.name} is all paid up!`); await loadDebts(); } catch (er) { toast(er.message); } return; }
+    const x = e.target.closest('[data-dedel]');
+    if (x) { if (!confirmTap(x, 'de' + x.dataset.dedel)) return; try { await S.store.deleteDebtEntry(x.dataset.dedel); await loadDebts(); } catch (er) { toast(er.message); } return; }
+    const del = e.target.closest('[data-ddel]');
+    if (del) { if (!confirmTap(del, 'dd' + del.dataset.ddel, 'Tap again to remove them and their history')) return; try { await S.store.deleteDebt(del.dataset.ddel); DB.open = null; await loadDebts(); toast('Removed from the book'); } catch (er) { toast(er.message); } }
+  });
+  $('debtList').addEventListener('submit', async e => {
+    const f = e.target; e.preventDefault();
+    const id = f.dataset.drepay || f.dataset.dlend, d = DB.list.find(x => x.id === id), amt = amountOf(f.amt), note = f.note.value.trim();
+    if (!d || !amt) return;
+    if (f.dataset.drepay && amt > debtBal(d) + 0.004) { toast(`That’s more than ${d.name} owes (${fmt(debtBal(d), d.currency)})`); return; }
+    try {
+      await S.store.addDebtEntry(id, f.dataset.drepay ? 'repay' : 'lend', amt, note);
+      if (f.dataset.drepay) { const left = money(debtBal(d) - amt); left <= 0.004 ? (SFX.fanfare(), toast(`${d.name} is all paid up!`)) : (SFX.clink(), toast(`${d.name} still owes ${fmt(left, d.currency)}`)); } else SFX.out();
+      await loadDebts();
+    } catch (er) { toast(er.message); }
+  });
+
+  /* ---------- tavern tabs: one person pays, everyone owes an equal share ---------- */
+  const TT = { list: null, sel: null, err: '', mode: 'view', code: '', preview: null, perr: '' };
+  const tabLink = t => location.origin + location.pathname + '?bill=' + encodeURIComponent(t.invite_code);
+  async function loadTabs() {
+    try { TT.list = await S.store.listTabs(); TT.err = ''; } catch (e) { TT.list = TT.list || []; TT.err = e.message; }
+    if (!TT.list.some(t => t.id === TT.sel)) TT.sel = TT.list[0] ? TT.list[0].id : null;
+    if (!TT.list.length && TT.mode === 'view') TT.mode = 'new';
+    renderTavern();
+  }
+  function tabCalc(t) {
+    const total = money(t.items.reduce((a, i) => a + i.amount, 0)), n = t.people.length, share = n ? total / n : 0, paid = {};
+    t.payments.forEach(p => { paid[p.person_id] = (paid[p.person_id] || 0) + p.amount; });
+    const rows = t.people.map(p => {
+      const front = p.id === t.fronted_by, got = money(paid[p.id] || 0), owe = front ? 0 : Math.max(0, money(share - got));
+      return { p, front, got, owe, state: front ? 'front' : owe <= 0.004 ? 'paid' : got > 0 ? 'part' : 'due' };
+    });
+    const collected = money(rows.filter(r => !r.front).reduce((a, r) => a + r.got, 0));
+    const expected = t.fronted_by ? money(total - share) : total;
+    return { total, share, rows, collected, expected, left: money(rows.reduce((a, r) => a + r.owe, 0)) };
+  }
+  function tabTop() {
+    const list = TT.list || [];
+    const pick = list.length ? `<label class="sel tabpick"><span class="sr">Your tabs</span><select id="ttSel">${list.map(t => `<option value="${esc(t.id)}"${t.id === TT.sel && TT.mode === 'view' ? ' selected' : ''}>${esc(t.name)}${t.closed ? ' (settled)' : ''}</option>`).join('')}</select></label>` : '';
+    return `${pick}<div class="row-btns"><button type="button" class="btn${TT.mode === 'new' ? ' on' : ''}" data-tmode="new">Open a new tab</button><button type="button" class="btn${TT.mode === 'join' ? ' on' : ''}" data-tmode="join">Join with a code</button>${TT.mode !== 'view' && list.length ? '<button type="button" class="ghost" data-tmode="view">Back</button>' : ''}</div>`;
+  }
+  function tabNew() {
+    const me = S.data ? (S.data.members.find(m => m.user_id === S.uid) || {}).display_name || '' : '';
+    return `<div class="tnew"><h2>Open a tavern tab</h2>
+      <p class="small">For when the group splits a purchase: project supplies, a feast, a gift. Add what you bought and who’s in; everyone gets an equal share. If someone already paid for everything (abono), mark them and the app tracks what each person owes them.</p>
+      <form id="ttNewF" class="grid2"><label>What’s it for<input id="ttName" class="in" maxlength="40" required placeholder="Group project, Friday feast…"></label><label>Your name<input id="ttMe" class="in" maxlength="30" required value="${esc(me)}"></label>
+      <div class="row-btns"><button class="cta" type="submit">Open the tab</button></div></form><p class="err" id="ttErr" role="alert"></p></div>`;
+  }
+  function tabJoin() {
+    const pv = TT.preview;
+    const names = pv ? (pv.open_names || []).map(n => `<button type="button" class="btn" data-tclaim="${esc(n.id)}">I’m ${esc(n.name)}</button>`).join('') : '';
+    return `<div class="tnew"><h2>Join a tavern tab</h2><p class="small">Ask whoever opened the tab for its code (it starts with T), or open their link.</p>
+      <form id="ttJoinF" class="inline"><input id="ttCode" class="in code" maxlength="6" placeholder="T2K9QX" value="${esc(TT.code)}" required aria-label="Tab code"><button class="btn">Find tab</button></form>
+      ${pv ? `<div class="tpv"><h3>${esc(pv.name)}</h3>${pv.member ? '<p class="small">You’re already on this tab.</p><div class="row-btns"><button type="button" class="cta" data-topen="' + esc(pv.id) + '">Open it</button></div>' : `
+        ${names ? `<p class="small">Pick your name:</p><div class="row-btns">${names}</div><p class="small mt">Not on the list?</p>` : ''}
+        <form id="ttJoinNameF" class="inline"><input id="ttJoinName" class="in" maxlength="30" required placeholder="Your name" value="${esc(S.data ? (S.data.members.find(m => m.user_id === S.uid) || {}).display_name || '' : '')}"><button class="btn">Join as a new name</button></form>`}</div>` : ''}
+      <p class="err" id="ttErr" role="alert">${esc(TT.perr)}</p></div>`;
+  }
+  function tabView(t) {
+    const own = t.created_by === S.uid, c = t.currency, k = tabCalc(t), me = t.people.find(p => p.user_id === S.uid), mine = me && k.rows.find(r => r.p.id === me.id);
+    const ownerP = t.people.find(p => p.user_id === t.created_by), front = t.people.find(p => p.id === t.fronted_by), nm = id => (t.people.find(p => p.id === id) || {}).name || 'Someone';
+    const pill = r => r.state === 'front' ? `<span class="st front">Paid up front</span>` : r.state === 'paid' ? `<span class="st paid">Paid ✓</span>` : r.state === 'part' ? `<span class="st part">Owes ${esc(fmt(r.owe, c))}</span>` : `<span class="st due">Owes ${esc(fmt(r.owe, c))}</span>`;
+    const people = k.rows.map(r => `<div class="pm"><span class="av" style="background:${colorOf(r.p.id)}">${esc((r.p.name[0] || '?').toUpperCase())}</span>
+      <span><span class="nm">${esc(r.p.name)}</span>${r.p.user_id === S.uid ? '<span class="tag">you</span>' : ''}${r.p.user_id === t.created_by ? '<span class="tag">owner</span>' : ''}${!r.p.user_id ? '<span class="tag">not joined</span>' : ''}</span>
+      <span class="end"><span class="amtv">${r.front ? '—' : esc(fmt(r.got, c))}</span>${own && r.p.user_id !== t.created_by ? `<button type="button" class="x" data-tpdel="${esc(r.p.id)}" aria-label="Remove ${esc(r.p.name)}">×</button>` : ''}</span>
+      <span class="track"><i style="width:${r.front ? 100 : k.share ? clamp(r.got / k.share, 0, 1) * 100 : 0}%;background:${r.front ? 'var(--gold)' : r.state === 'paid' ? '#5aa469' : 'var(--wax)'}"></i></span>
+      <p class="share">${pill(r)}</p></div>`).join('') || '<p class="empty">Nobody yet.</p>';
+    const items = t.items.map(i => `<li><span>${esc(i.label)}</span><b>${esc(fmt(i.amount, c))}</b>${own ? `<button type="button" class="x sm" data-tidel="${esc(i.id)}" aria-label="Remove ${esc(i.label)}">×</button>` : ''}</li>`).join('') || '<li class="empty">Nothing on the bill yet.</li>';
+    const pays = t.payments.slice().reverse().map(p => `<li><span class="w"><span><b>${esc(nm(p.person_id))}</b> paid${p.note ? ' · ' + esc(p.note) : ''}</span><small>${esc(dateTxt(p.created_at))}</small></span><b class="repay">${esc(fmt(p.amount, c))}</b>${own ? `<button type="button" class="x sm" data-tpaydel="${esc(p.id)}" aria-label="Remove this payment">×</button>` : ''}</li>`).join('') || '<li class="empty">No payments yet.</li>';
+    const canPay = !t.closed && (own || mine);
+    const payForm = !canPay ? '' : own
+      ? `<form id="ttPayF" class="inline2 p3"><label>Who paid<select class="in" name="who">${k.rows.filter(r => !r.front).map(r => `<option value="${esc(r.p.id)}"${r.owe > 0.004 ? '' : ' disabled'}>${esc(r.p.name)}${r.owe > 0.004 ? ' · owes ' + esc(fmt(r.owe, c)) : ' · paid'}</option>`).join('')}</select></label><label>Amount<input class="in" name="amt" type="number" min="0.01" step="any" inputmode="decimal" required></label><label>Note<input class="in" name="note" maxlength="80" placeholder="Cash, GCash…"></label><button class="btn">Log payment</button></form>`
+      : mine.front ? '<p class="small">You paid for everything up front. The others pay you back.</p>'
+        : mine.owe <= 0.004 ? '<p class="small">Your share is paid. Thank you!</p>'
+          : `<form id="ttPayF" class="inline2"><input type="hidden" name="who" value="${esc(me.id)}"><label>I paid<input class="in" name="amt" type="number" min="0.01" step="any" inputmode="decimal" required value="${esc(String(mine.owe))}"></label><label>Note<input class="in" name="note" maxlength="80" placeholder="Cash, GCash…"></label><button class="btn">Log my payment</button></form>`;
+    const summary = `<div class="tiles ttiles"><div class="tile"><span class="lbl">The bill</span><b>${esc(fmt(k.total, c))}</b></div><div class="tile"><span class="lbl">Each share</span><b>${esc(fmt(money(k.share), c))}</b><small>${t.people.length} ${t.people.length === 1 ? 'person' : 'people'}</small></div>
+      <div class="tile"><span class="lbl">${front ? 'Paid back to ' + esc(front.name) : 'Collected'}</span><b>${esc(fmt(k.collected, c))}</b><small>of ${esc(fmt(k.expected, c))}</small></div></div>
+      <p class="small tnote">${t.closed ? '🔒 This tab is settled.' : front ? `${esc(front.name)} paid the whole bill up front (abono). Everyone else owes ${esc(front.name)} their share.` : 'Nobody has paid up front yet: everyone chips in their share.'}${!t.closed && k.left > 0.004 ? ` Still to collect: <b>${esc(fmt(k.left, c))}</b>.` : !t.closed && k.total > 0 ? ' Everyone has paid! 🎉' : ''}</p>`;
+    return `<div class="tthead"><div><h2>${esc(t.name)}</h2><p class="small">Opened by ${esc(ownerP ? ownerP.name : 'the owner')} · ${esc(dateTxt(t.created_at))}${own ? '' : ' · only they can change the bill'}</p></div>
+      ${own ? `<div class="tcode"><span class="lbl">Tab code</span><b>${esc(t.invite_code)}</b><div class="row-btns"><button type="button" class="btn sm" data-tcopy>Copy</button><button type="button" class="btn sm" data-tshare>Share link</button></div></div>` : ''}</div>
+      ${summary}
+      <div class="two"><div>
+        <h3>Who’s in</h3><div class="board">${people}</div>
+        ${own && !t.closed ? `<form id="ttAddP" class="inline"><input id="ttPName" class="in" maxlength="30" required placeholder="Add someone by name"><button class="btn">Add</button></form><p class="small">People you add can open the link and pick their name, or you can log their payments yourself.</p>` : ''}
+        ${payForm ? `<h3 class="mt">Log a payment</h3>${payForm}` : ''}
+      </div><div>
+        <h3>The bill</h3><ul class="tlist">${items}</ul>${t.items.length ? `<p class="ttotal">Total <b>${esc(fmt(k.total, c))}</b></p>` : ''}
+        ${own && !t.closed ? `<form id="ttAddI" class="inline2"><label>Item<input class="in" name="label" maxlength="60" required placeholder="Illustration board"></label><label>Cost<input class="in" name="amt" type="number" min="0.01" step="any" inputmode="decimal" required></label><button class="btn">Add</button></form>
+          <label class="mt0">Who paid up front?<select class="in" id="ttFront"><option value="">Nobody yet: we’re collecting first</option>${t.people.map(p => `<option value="${esc(p.id)}"${p.id === t.fronted_by ? ' selected' : ''}>${esc(p.name)} (abono)</option>`).join('')}</select></label>` : ''}
+        <h3 class="mt">Payments</h3><ul class="tlist pays">${pays}</ul>
+        <div class="row-btns">${own ? `<button type="button" class="ghost" data-tclose>${t.closed ? 'Reopen the tab' : 'Mark as settled'}</button><button type="button" class="ghost" data-tnewcode>New code</button><button type="button" class="ghost danger" data-tdel>Delete tab</button>` : '<button type="button" class="ghost danger" data-tleave>Leave this tab</button>'}</div>
+      </div></div>`;
+  }
+  function renderTavern() {
+    if (!TT.list) { $('tabTop').innerHTML = ''; $('tabBody').innerHTML = '<p class="empty">Fetching the tabs…</p>'; return; }
+    $('tabTop').innerHTML = tabTop();
+    if (TT.err) { $('tabBody').innerHTML = `<p class="err">${esc(TT.err)}</p>`; return; }
+    const t = TT.list.find(x => x.id === TT.sel);
+    $('tabBody').innerHTML = TT.mode === 'new' ? tabNew() : TT.mode === 'join' ? tabJoin() : t ? tabView(t) : tabNew();
+  }
+  const selTab = () => TT.list.find(x => x.id === TT.sel);
+  async function tabDo(fn, msg) { try { await fn(); if (msg) toast(msg); await loadTabs(); } catch (er) { toast(er.message); } }
+  async function tabPreview(code) {
+    TT.code = code.toUpperCase().trim(); TT.preview = null; TT.perr = '';
+    try { TT.preview = await S.store.tabPreview(TT.code); } catch (er) { TT.perr = er.message; }
+    renderTavern();
+  }
+  $('p-tavern').addEventListener('change', e => {
+    if (e.target.id === 'ttSel') { TT.sel = e.target.value; TT.mode = 'view'; renderTavern(); }
+    if (e.target.id === 'ttFront') { const t = selTab(); tabDo(() => S.store.updateTab(t.id, { fronted_by: e.target.value || null })); }
+  });
+  $('p-tavern').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const t = selTab(), d = b.dataset;
+    if (d.tmode) { TT.mode = d.tmode; if (d.tmode === 'join') { TT.preview = null; TT.perr = ''; } renderTavern(); return; }
+    if ('tcopy' in d) { navigator.clipboard.writeText(t.invite_code).then(() => toast('Code copied'), () => toast('Copying was blocked by the browser')); return; }
+    if ('tshare' in d) {
+      const url = tabLink(t), text = `Join our tavern tab “${t.name}” on Hoardling (code ${t.invite_code})`;
+      if (navigator.share) { try { await navigator.share({ title: 'Hoardling', text, url }); } catch (er) { } } else navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast(url));
+      return;
+    }
+    if (d.tclaim) return tabDo(async () => { TT.sel = await S.store.joinTab(TT.code, d.tclaim, ''); TT.mode = 'view'; TT.preview = null; SFX.chirp(); }, 'You joined the tab');
+    if (d.topen) { TT.sel = d.topen; TT.mode = 'view'; TT.preview = null; renderTavern(); return; }
+    if (d.tpdel) { if (!confirmTap(b, 'tp' + d.tpdel, '?')) return; return tabDo(() => S.store.removeTabPerson(d.tpdel), 'Removed from the tab'); }
+    if (d.tidel) { if (!confirmTap(b, 'ti' + d.tidel, '?')) return; return tabDo(() => S.store.deleteTabItem(d.tidel)); }
+    if (d.tpaydel) { if (!confirmTap(b, 'tpy' + d.tpaydel, '?')) return; return tabDo(() => S.store.deleteTabPayment(d.tpaydel), 'Payment removed'); }
+    if ('tclose' in d) return tabDo(() => S.store.updateTab(t.id, { closed: !t.closed }), t.closed ? 'Tab reopened' : 'Tab marked as settled');
+    if ('tnewcode' in d) return tabDo(() => S.store.newTabCode(t.id), 'New code made. The old one no longer works.');
+    if ('tdel' in d) { if (!confirmTap(b, 'tdel' + t.id, 'Tap again to delete the whole tab')) return; return tabDo(async () => { await S.store.deleteTab(t.id); TT.sel = null; }, 'Tab deleted'); }
+    if ('tleave' in d) { if (!confirmTap(b, 'tlv' + t.id, 'Tap again to leave')) return; return tabDo(async () => { await S.store.leaveTab(t.id); TT.sel = null; }, 'You left the tab'); }
+  });
+  $('p-tavern').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target, t = selTab();
+    if (f.id === 'ttNewF') {
+      try { TT.sel = await S.store.createTab($('ttName').value.trim(), cur(), $('ttMe').value.trim()); TT.mode = 'view'; SFX.clink(); toast('Tab opened. Add the bill and the people.'); await loadTabs(); }
+      catch (er) { $('ttErr').textContent = er.message; }
+    }
+    if (f.id === 'ttJoinF') tabPreview($('ttCode').value);
+    if (f.id === 'ttJoinNameF') tabDo(async () => { TT.sel = await S.store.joinTab(TT.code, null, $('ttJoinName').value.trim()); TT.mode = 'view'; TT.preview = null; SFX.chirp(); }, 'You joined the tab');
+    if (f.id === 'ttAddP') tabDo(() => S.store.addTabPerson(t.id, $('ttPName').value.trim()));
+    if (f.id === 'ttAddI') { const a = amountOf(f.amt); if (a) tabDo(() => S.store.addTabItem(t.id, f.label.value.trim(), a)); }
+    if (f.id === 'ttPayF') {
+      const a = amountOf(f.amt), k = tabCalc(t), r = k.rows.find(x => x.p.id === f.who.value);
+      if (!a || !r) return;
+      if (a > r.owe + 0.004) { toast(`That’s more than ${r.p.name}’s share (${fmt(r.owe, t.currency)} left)`); return; }
+      tabDo(async () => { await S.store.addTabPayment(t.id, r.p.id, a, f.note.value.trim()); a >= r.owe - 0.004 ? SFX.fanfare() : SFX.clink(); }, a >= r.owe - 0.004 ? `${r.p.name}’s share is paid!` : `Logged ${fmt(a, t.currency)} from ${r.p.name}`);
+    }
+  });
+  let tabsUnsub = null, tabsTimer = 0;
+  function watchTabs() {
+    if (tabsUnsub || !S.store.subscribeTabs) return;
+    tabsUnsub = S.store.subscribeTabs(() => { clearTimeout(tabsTimer); tabsTimer = setTimeout(() => { if (S.tab === 'tavern' && TT.mode === 'view') loadTabs(); }, 400); });
+  }
+  // an invite link (?bill=CODE) waits until a jar is open, then opens the join screen
+  function pendingBill() {
+    let code = null; try { code = localStorage.getItem('hoardling-bill'); localStorage.removeItem('hoardling-bill'); } catch (e) { }
+    if (!code) return;
+    TT.mode = 'join'; S.tab = 'tavern'; renderTabs(); tabPreview(code);
+  }
+
+  /* ---------- splash, loading and title screens ---------- */
+  const LAUNCH = new URLSearchParams(location.search);
+  // a plain launch gets the title screen once per session; shortcuts, invites and notification links go straight in
+  const wantTitle = !['join', 'do', 'tab', 'hoard', 'view', 'bill'].some(k => LAUNCH.has(k)) && (() => { try { return !sessionStorage.getItem('hoardling-title'); } catch (e) { return true; } })();
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const splashGone = (async () => {
+    const sp = $('splash'); if (!sp) return;
+    await sleep(wantTitle ? 1300 : 250); sp.classList.add('out'); await sleep(460); sp.remove();
+  })();
+  const TIPS = ['Tip: long-press the app icon for Add coins, Feed, Goals and Stats.', 'Tip: tap your pet to pet it. Not too much, though.', 'Tip: tap the lute for Bard’s corner.',
+    'Tip: a streak of daily deposits cheers your pet up.', 'Tip: “Count coins” adds up a handful of change for you.', 'Tip: every member picks their own notifications in Settings.',
+    'Tip: swipe the tab bar left or right to change sections.', 'Tip: download the ledger as a CSV from the Ledger tab.'];
+  let tipTimer = 0;
+  function loadStep(pct, msg) {
+    const bar = $('bootBar'); bar.firstElementChild.style.width = pct + '%'; bar.setAttribute('aria-valuenow', pct);
+    if (msg) $('bootMsg').textContent = msg;
+  }
+  function tipsOn() {
+    clearInterval(tipTimer); let i = Math.floor(Math.random() * TIPS.length);
+    const next = () => { $('bootTip').textContent = TIPS[i++ % TIPS.length]; };
+    next(); tipTimer = setInterval(next, 2800);
+  }
+  // wait (briefly) for the pictures in the room so the pet doesn't pop in
+  function picturesReady(max = 4000) {
+    const urls = [...new Set([...document.querySelectorAll('#app image')].map(i => i.getAttribute('href')).filter(Boolean))];
+    let done = 0; const total = urls.length || 1;
+    const one = u => new Promise(r => { const im = new Image(); im.onload = im.onerror = () => { done++; loadStep(Math.round(78 + 20 * done / total)); r(); }; im.src = u; });
+    return Promise.race([Promise.all(urls.map(one)), sleep(max)]);
+  }
+  function titleStage(c) {
+    if (!c) {  // no hoard yet: all three beasts
+      return ['wolf', 'dragon', 'phoenix'].map((sp, i) => `<svg viewBox="${Art.BOX[sp]}" style="position:absolute;width:52%;height:78%;left:${[-4, 24, 52][i]}%;top:${i === 1 ? 0 : 22}%" aria-hidden="true">${Art.creature(sp, 3, 'open')}</svg>`).join('');
+    }
+    const sp = S.data.hoard.species;
+    if (c.st === 0) return `<svg viewBox="-110 -150 220 160" aria-hidden="true">${Art.nest()}<g transform="translate(0 -4) scale(1.25)"><g class="bob egg">${Art.egg(sp, clamp(c.f / .05, 0, 1))}</g></g></svg>`;
+    return `<svg viewBox="${Art.BOX[sp]}" aria-hidden="true">${Art.creature(sp, c.st, 'open')}</svg>`;
+  }
+  function showTitle() {
+    try { sessionStorage.setItem('hoardling-title', '1'); } catch (e) { }
+    const t = $('title'), c = S.data ? calc() : null;
+    $('tBg').style.backgroundImage = `url(art3d/room-${Art.skyMode(new Date().getHours())}.webp)`;
+    const st = $('tStage'); st.style.position = c ? '' : 'relative'; st.innerHTML = titleStage(c);
+    $('tSub').textContent = c ? `${S.data.hoard.pet_name} is waiting by the hoard` : 'Raise a beast on your savings';
+    $('tGo').textContent = c ? 'Enter the tavern' : 'Begin your hoard';
+    t.hidden = false; t.classList.remove('out'); setTimeout(() => $('tGo').focus({ preventScroll: true }), 50);
+    let gone = false;
+    const enter = () => {
+      if (gone) return; gone = true; SFX.clink();
+      t.classList.add('out'); setTimeout(() => { t.hidden = true; t.classList.remove('out'); $('tStage').innerHTML = ''; }, 720);
+      document.removeEventListener('keydown', key);
+    };
+    const key = e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); enter(); } };
+    t.onclick = enter; document.addEventListener('keydown', key);
+  }
+
+  // on a plain launch the loading screen stays up long enough to read: about 2.5 s after the splash
+  const LOAD_MIN = wantTitle ? 3800 : 0, bootStart = Date.now();
+  async function loadMinimum() {
+    const bar = $('bootBar'), from = parseFloat(bar.getAttribute('aria-valuenow')) || 60;
+    for (let left = LOAD_MIN - (Date.now() - bootStart), step = 0; left > 0; left -= 180, step++) {
+      loadStep(Math.round(from + (96 - from) * Math.min(1, step * 180 / Math.max(1, LOAD_MIN - (Date.now() - bootStart) + step * 180))));
+      if (step === 2) $('bootMsg').textContent = 'Polishing the tankards…';
+      await sleep(Math.min(180, left));
+    }
+  }
+  $('brandBtn').onclick = () => { if (S.store) showTitle(); };
+  $('toTitle').onclick = () => showTitle();
+
   async function boot() {
-    show('boot'); $('bootRetry').hidden = true; $('bootMsg').textContent = 'Lighting the lantern…';
+    show('boot'); $('bootRetry').hidden = true; loadStep(8, 'Lighting the lantern…'); tipsOn();
     try {
       S.store = window.makeStore();
-      S.uid = await S.store.init();
-      S.hoards = await S.store.listHoards();
+      S.uid = await S.store.init(); loadStep(35, 'Counting the coins…'); watchTabs();
+      S.hoards = await S.store.listHoards(); loadStep(55, 'Waking your pet…');
     } catch (e) {
       const m = String(e.message || e);
       $('bootMsg').textContent = /anonymous/i.test(m) ? 'Guest sign-ins are switched off in Supabase. Turn on “Allow anonymous sign-ins” (README, step 1).' : 'Couldn’t reach the hoard. Check your internet connection, then try again.';
-      $('bootRetry').hidden = false; return;
+      $('bootRetry').hidden = false; clearInterval(tipTimer); $('bootTip').textContent = ''; return;
     }
     const me = (() => { try { return localStorage.getItem('coin-hoard-me') || ''; } catch (e) { return ''; } })();
     $('cMe').value = me; $('jMe').value = me;
     speciesCards();
     const q = new URLSearchParams(location.search), join = q.get('join');
+    if (q.get('bill')) { try { localStorage.setItem('hoardling-bill', q.get('bill').toUpperCase().slice(0, 6)); } catch (e) { } history.replaceState(null, '', location.pathname); }
     clearBadge(); pushRefresh();
     if (join) { $('jCode').value = join.toUpperCase().slice(0, 6); showWelcome(true); return; }
     if (q.get('view') === 'glance') document.body.classList.add('glance');
-    if (['ledger', 'party', 'goals', 'stats', 'bestiary', 'settings'].includes(q.get('tab'))) S.tab = q.get('tab');
+    if (TABS.includes(q.get('tab'))) S.tab = q.get('tab');
     let last = null; try { last = localStorage.getItem('coin-hoard-last'); } catch (e) { }
     const id = (S.hoards.find(h => h.id === q.get('hoard')) || S.hoards.find(h => h.id === last) || S.hoards[0] || {}).id;
     if (id) {
-      try { await open(id); } catch (e) { $('bootMsg').textContent = 'Couldn’t load your hoard. ' + e.message; $('bootRetry').hidden = false; return; }
+      try { await open(id); } catch (e) { show('boot'); $('bootMsg').textContent = 'Couldn’t load your hoard. ' + e.message; $('bootRetry').hidden = false; clearInterval(tipTimer); return; }
+      $('boot').hidden = false; loadStep(78, 'Setting the table…');  // stay on the loading screen until the room's pictures are in
+      await picturesReady(); await loadMinimum(); loadStep(100, 'Ready!'); clearInterval(tipTimer); await sleep(350);
+      $('boot').hidden = true;
+      if (wantTitle) showTitle();
       if (q.get('do') === 'add') setTimeout(() => $('amt').focus(), 300);
       if (q.get('do') === 'feed') setTimeout(() => care('feed'), 600);
       if (S.tab === 'stats') renderStats();
       if (q.has('hoard') || q.has('do') || q.has('tab')) history.replaceState(null, '', location.pathname + (q.get('view') === 'glance' ? '?view=glance' : ''));
     }
-    else showWelcome();
+    else { loadStep(78, 'Setting the table…'); await loadMinimum(); loadStep(100, 'Ready!'); await sleep(350); clearInterval(tipTimer); showWelcome(); if (wantTitle) showTitle(); }
   }
   $('bootRetry').onclick = boot;
   boot();

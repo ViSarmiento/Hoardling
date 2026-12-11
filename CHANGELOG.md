@@ -4,6 +4,32 @@ All notable changes to Hoardling are listed here, newest first. Version numbers 
 
 The `sw.js` cache name for each release is in brackets. Raise it whenever app files change, so installed copies update.
 
+## [1.3.0] - 2026-12-12 (`hoardling-v13`)
+
+Two new pages for money between friends (the Debt book and the Tavern tab), a lilac dragon, new start-up screens, and fixes for the phone tab bar and the installed app. This version includes everything that was planned for 1.2.1.
+
+### Added
+- **Debt book** (new Debts tab): write down who borrowed coins from you, how much and when, then log their repayments as they come in. Each person shows what they still owe and a bar of how much they've paid back. "Paid in full" settles it in one tap, settled names move to a Settled list, and the full history stays. Only you can see your Debt book.
+- **Tavern tab** (new tab): for when a group splits a purchase, such as project supplies, food or a gift. Add what was bought and who's in, and everyone gets an equal share. If one person already paid for everything (abono), mark them as having paid up front: the tab then tracks how much each person still owes them. Share the tab with its code (it starts with T) or a link. Friends pick their name from the list, or join with a new name.
+  - **The person who opened the tab** can do anything: add or remove items and people, choose who paid up front, log or remove payments for anyone, mark the tab settled, change the code or delete the tab.
+  - **Everyone else** can see the whole tab and log their own payments, and nothing more.
+- **Splash screen:** the app icon and the Hoardling name on dark wood, for about a second when the app opens. The installed app's own start screen now uses the same dark colour, so the two blend into each other.
+- **Loading screen:** a parchment card with hopping coins, a gold progress bar that follows the real steps (signing in, loading your jars, waking your pet, loading the room's pictures), and rotating tips. On a normal launch it stays up for about two and a half seconds so it can be read. If something fails, it shows the reason and a Try again button.
+- **Title screen:** a gold "Hoardling" title over a blurred view of the tavern at the current time of day, with your pet (or its egg) moving in the middle, and an "Enter the tavern" button. Tap anywhere to enter; it rolls up like a scroll. A new player sees all three beasts and a "Begin your hoard" button. It shows once per launch and is skipped for home-screen shortcuts, invite links and notification links.
+- **Back to the title screen:** tap the Hoardling name in the top corner, or use the button under Settings → App.
+- `supabase/v3.sql`: the database tables, security rules and live updates for the Debt book and the Tavern tab.
+
+### Changed
+- **The dragon is lilac now:** one even lavender colour for the head and body, a cream belly, pink wing and ear frills, pink paw pads, bigger deep-indigo eyes, cream head spikes and horns, and a pink fin at the tip of its tail. All 5 stages, all faces and the moving layers were re-rendered. Its egg is now lavender with pink spots and is called the "Amethyst egg".
+- New dragons are named Lilac by default instead of Ember. Dragons that already have a name keep it.
+- The tab bar has 8 sections: Ledger, Party, Goals, Stats, Debts, Tavern tab, Bestiary and Settings.
+
+### Fixed
+- **Phone tab bar is centred:** the selected section now sits in the middle of the strip. Before, it could be squeezed to a sliver at the left edge when the app opened (the strip was measured before it was on screen) or after tapping a tab (the browser scrolled the strip).
+- **Arrows stop at the ends:** on Ledger the left arrow is greyed out and does nothing, and on Settings the right arrow does the same. Swiping stops at the ends too, instead of jumping round to the other end.
+- **Swiping the tab bar works on phones:** the browser no longer takes over the swipe gesture first.
+- **No pull-down refresh:** pulling down at the top of the app no longer reloads it like a website, and the page no longer bounces past its top or bottom edge.
+
 ## [1.2.0] - 2026-12-11 (`hoardling-v11`)
 
 The 3D look: every picture in the app is now a Blender render, and the whole interface has a medieval style.
@@ -67,7 +93,8 @@ First version.
 - An installable web app that works offline, ready for PWABuilder to wrap into an Android APK.
 - Supabase database with security rules and live updates (`supabase/schema.sql`).
 
-[1.2.0]: https://github.com/ViSarmiento/hoardling/compare/487b705...HEAD
+[1.3.0]: https://github.com/ViSarmiento/hoardling/compare/f68a163...HEAD
+[1.2.0]: https://github.com/ViSarmiento/hoardling/compare/487b705...f68a163
 [1.1.0]: https://github.com/ViSarmiento/hoardling/compare/4e53771...487b705
 [1.0.1]: https://github.com/ViSarmiento/hoardling/compare/ab4b9da...4e53771
 [1.0.0]: https://github.com/ViSarmiento/hoardling/commit/ab4b9da

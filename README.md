@@ -2,18 +2,18 @@
 
 A savings jar you share with your party. Log the coins you drop into your real piggy bank, and a dragon, dire wolf or phoenix hatches from its egg and grows as the hoard fills up. Everyone in the hoard sees the same jar, ledger and creature live, along with how much each person added.
 
-**Version 1.2.0** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+**Version 1.3.0** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 You can open `index.html` right away: with no keys in `config.js` it runs in **demo mode**, which saves to that browser only and has invites switched off. To share it with friends, follow the four steps below. None of them need you to write any code.
 
 ## Your setup so far
 
 - **Supabase project:** "Hoardling" in Vi's Databases, hosted in Singapore (`pleegtsbqsqaqxrlvwoa`).
-- **Database:** `supabase/schema.sql`, `supabase/v2.sql` and `supabase/v2-push.sql` have all been run on it, including the 1.2.0 security changes in `v2.sql`.
+- **Database:** `supabase/schema.sql`, `supabase/v2.sql` and `supabase/v2-push.sql` have all been run on it, including the 1.2.0 security changes in `v2.sql`. **For 1.3, `supabase/v3.sql` also has to be run** (the Debt book and the Tavern tab need it). Until then those two pages say the update is missing; everything else works.
 - **Notifications:** the `notify` edge function is deployed. Its signing keys live in Supabase Vault, not in this folder.
 - **Keys:** `config.js` holds the project URL, the publishable key and the public push key.
 
-**Next:** copy this folder into your repo and push. Vercel redeploys on its own. The repo is on 1.1.0, so this push needs the whole `art3d/` folder and the new `blender/hoardling.blend` as well as the changed files.
+**Next:** copy this folder into your repo and push. Vercel redeploys on its own.
 
 ## What's in the folder
 
@@ -28,6 +28,7 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 | `supabase/schema.sql` | The database: tables, security rules and live updates |
 | `supabase/v2.sql` | Added in 1.1.0: goals, challenges, split, pet care, reasons, comments, reactions, notification rules |
 | `supabase/v2-push.sql` | Added in 1.1.0: hourly reminders (pg_cron) and access to the push keys |
+| `supabase/v3.sql` | Added in 1.3.0: the Debt book and Tavern tab tables, their security rules and live updates |
 | `supabase/functions/notify/` | Edge function that sends push notifications |
 | `manifest.webmanifest`, `sw.js`, `icons/` | What makes it installable and load offline. Icons and store screenshots are rendered from the 3D scene |
 | `icons/promo-1920x1080.png` | Promo banner for the Play Store "feature graphic" or social posts |
@@ -38,7 +39,7 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 ## 1. Set up Supabase (about 5 minutes)
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql` and click **Run**. Running it again later is safe.
+2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql` and click **Run**. Then do the same, in order, with `supabase/v2.sql`, `supabase/v2-push.sql` and `supabase/v3.sql`. Running any of them again later is safe.
 3. Open **Authentication → Sign In / Providers** and turn on **Allow anonymous sign-ins**. This lets people use the app without making an account first. Leave **Email** on as well, so people can save their account later.
 4. Click **Connect** at the top of your project (or open **Settings → API Keys**). Copy the **Project URL** and the **publishable key**, which starts with `sb_publishable_`, into `config.js`. An older project's legacy `anon` key works too.
 
@@ -80,7 +81,7 @@ The APK loads your live website, so any change you deploy to Vercel shows up in 
 
 ## Features
 
-Added in 1.1.0 unless noted. The 1.2.0 look is described under **Look and feel**.
+Added in 1.1.0 unless noted. The 1.2 and 1.3 look is described under **Look and feel**.
 
 **Goals and motivation**
 - **Savings goal:** name it ("New phone") on the Goals tab or when you start a hoard. A banner on the chest shows how close you are, and the whole party gets a celebration when the jar reaches it.
@@ -97,6 +98,12 @@ Added in 1.1.0 unless noted. The 1.2.0 look is described under **Look and feel**
 - **Push notifications** for coins in and out, hatching, growing, goals, new members, splits, challenges, comments and reactions. There are also reminders at about 7 pm your time: a streak about to end, your share running late, a quiet jar, a hungry pet, plus a Sunday round-up. Everyone chooses what they hear about under Settings → Notifications. On iPhone, add the app to the Home Screen first.
 - **Several jars:** the + button at the top starts or joins another jar, each with its own pet.
 
+**Money between friends (1.3.0)**
+- **Debt book (Debts tab):** write down who borrowed coins from you, how much and when, then log their repayments as they come in. Each name shows what they still owe and how much they've paid back. "Paid in full" settles it in one tap, and settled names move to a Settled list with their history kept. Only you can see your Debt book.
+- **Tavern tab:** for a group that splits a purchase, such as project supplies, food or a gift. Add what was bought and who's in, and everyone gets an equal share. If one person already paid for everything (abono), mark them as having paid up front: the tab then shows what each person still owes them. Share it with its code (starts with T) or link, and friends pick their name or join with a new one.
+  - **The person who opened the tab** can change everything: items, people, who paid up front, anyone's payments, settling, the code and deleting.
+  - **Everyone else** can see the tab and log their own payments only.
+
 **Money tools**
 - **Withdrawal reasons:** Emergency, Reached the goal, Bills, A treat, Oops or Other.
 - **Stats tab:** totals, the jar over time, who added what each month, and why coins came out.
@@ -108,16 +115,18 @@ Added in 1.1.0 unless noted. The 1.2.0 look is described under **Look and feel**
 - **Themes:** match the time of day (night from 7 pm), match your device, light or night.
 - **Sound effects:** a coin clink, an egg crack, a chirp, munching and a fanfare, all made in the browser. They can be switched off in Settings.
 
-**Look and feel (1.2.0)**
+**Look and feel (1.2.0 and 1.3.0)**
+- **Start-up:** a short splash screen, a loading screen with a progress bar and tips, then a title screen with your pet. Tap to enter. The title shows once each time you open the app, and shortcuts, invites and notifications skip it. To see it again, tap the Hoardling name in the top corner or use Settings → App → Back to the title screen.
 - **3D art:** everything in the room is rendered in Blender. The pets are stacked layers, so they still move: tails wag, wings flap, heads tilt and eyes blink and follow you.
 - **The tavern:** warm candlelight, a chandelier, a big leaded window with hills, a village and a castle outside, bottle shelves, barrels and a balcony.
 - **Medieval style:** one font (Pirata One) everywhere, parchment panels, wooden buttons, a leather tab strip and ink-and-wax charts.
-- **On phones:** arrows on each side of the section title, or a swipe, move between sections. Only the open section is sharp; the others are blurred. Each section unrolls like a scroll.
+- **On phones:** arrows on each side of the section title, or a swipe, move between sections. They stop at the first and last section. Only the open section is sharp; the others are blurred. Each section unrolls like a scroll. Pulling down doesn't reload the app.
 
 ## How the app works
 
 - **Growth** is based on the total ever added, compared with the goal. The egg hatches at 5% of the goal, then passes four more stages until the legendary form at 100%. Taking coins out lowers the balance, but the creature never shrinks.
 - **Hatching:** when the egg hatches, the chest slides to the middle of the table and the creature takes its spot beside it.
+- **The beasts:** a silver-grey dire wolf, a lilac dragon with pink wings and a fiery phoenix.
 - **Behaviours:** the creature blinks, follows your cursor or finger with its eyes, tilts its head (the phoenix sways its crest) and wags its tail. Dragon and phoenix wings flap. Tap it to pet it: it squints happily, blushes and says something in a speech bubble. Pet it too much and it reacts. When nobody has fed the hoard for over a week, it falls asleep.
 - **The lute:** tap the lute in its stand on the counter to open Bard's corner, a player card right under the room with no popups. It has a spinning record, now-playing info, play, skip and a numbered "side a" tracklist for songs from your device (never uploaded). YouTube and Spotify links play inside the same card. Closing the card keeps your own songs playing; closing it during YouTube or Spotify stops them, since those players can't run hidden. Spotify plays full songs only if you're logged in to Spotify in that browser; otherwise it plays 30-second previews.
 - **Tavern music:** an original background tune (`audio/tavern.mp3`, made for this app, free to use) starts after your first tap, as browsers require, and loops without a gap. Turn it on or off with the music button in the header or in Bard's corner. It fades out while your own music plays.
@@ -129,4 +138,4 @@ Added in 1.1.0 unless noted. The 1.2.0 look is described under **Look and feel**
 ## Good to know
 
 - Free Supabase projects can be paused after a period of no activity. If the app says it can't reach the hoard, open your Supabase dashboard and restore the project.
-- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v11` to `hoardling-v12`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.
+- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v13` to `hoardling-v14`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.
