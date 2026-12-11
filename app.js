@@ -1144,14 +1144,15 @@
   }
   function tabCalc(t) {
     const total = money(t.items.reduce((a, i) => a + i.amount, 0)), n = t.people.length, share = n ? total / n : 0, paid = {};
-    t.payments.forEach(p => { paid[p.person_id] = (paid[p.person_id] || 0) + p.amount; });
+    const pend = {};   // payments a member logged that the owner has not confirmed yet: shown, but not counted
+    t.payments.forEach(p => { const m = p.confirmed === false ? pend : paid; m[p.person_id] = (m[p.person_id] || 0) + p.amount; });
     const rows = t.people.map(p => {
-      const front = p.id === t.fronted_by, got = money(paid[p.id] || 0), owe = front ? 0 : Math.max(0, money(share - got));
-      return { p, front, got, owe, state: front ? 'front' : owe <= 0.004 ? 'paid' : got > 0 ? 'part' : 'due' };
+      const front = p.id === t.fronted_by, got = money(paid[p.id] || 0), owe = front ? 0 : Math.max(0, money(share - got)), wait = front ? 0 : money(pend[p.id] || 0);
+      return { p, front, got, owe, wait, state: front ? 'front' : owe <= 0.004 ? 'paid' : wait > 0 ? 'wait' : got > 0 ? 'part' : 'due' };
     });
     const collected = money(rows.filter(r => !r.front).reduce((a, r) => a + r.got, 0));
     const expected = t.fronted_by ? money(total - share) : total;
-    return { total, share, rows, collected, expected, left: money(rows.reduce((a, r) => a + r.owe, 0)) };
+    return { total, share, rows, collected, expected, waiting: money(rows.reduce((a, r) => a + r.wait, 0)), left: money(rows.reduce((a, r) => a + r.owe, 0)) };
   }
   function tabTop() {
     const list = TT.list || [];
@@ -1178,22 +1179,23 @@
   function tabView(t) {
     const own = t.created_by === S.uid, c = t.currency, k = tabCalc(t), me = t.people.find(p => p.user_id === S.uid), mine = me && k.rows.find(r => r.p.id === me.id);
     const ownerP = t.people.find(p => p.user_id === t.created_by), front = t.people.find(p => p.id === t.fronted_by), nm = id => (t.people.find(p => p.id === id) || {}).name || 'Someone';
-    const pill = r => r.state === 'front' ? `<span class="st front">Paid up front</span>` : r.state === 'paid' ? `<span class="st paid">Paid ✓</span>` : r.state === 'part' ? `<span class="st part">Owes ${esc(fmt(r.owe, c))}</span>` : `<span class="st due">Owes ${esc(fmt(r.owe, c))}</span>`;
+    const pill = r => r.state === 'front' ? `<span class="st front">Paid up front</span>` : r.state === 'paid' ? `<span class="st paid">Paid ✓</span>` : r.state === 'wait' ? `<span class="st wait">Owes ${esc(fmt(r.owe, c))} · ${esc(fmt(r.wait, c))} waiting for ${own ? 'you' : 'the owner'} to confirm</span>` : r.state === 'part' ? `<span class="st part">Owes ${esc(fmt(r.owe, c))}</span>` : `<span class="st due">Owes ${esc(fmt(r.owe, c))}</span>`;
     const people = k.rows.map(r => `<div class="pm"><span class="av" style="background:${colorOf(r.p.id)}">${esc((r.p.name[0] || '?').toUpperCase())}</span>
       <span><span class="nm">${esc(r.p.name)}</span>${r.p.user_id === S.uid ? '<span class="tag">you</span>' : ''}${r.p.user_id === t.created_by ? '<span class="tag">owner</span>' : ''}${!r.p.user_id ? '<span class="tag">not joined</span>' : ''}</span>
       <span class="end"><span class="amtv">${r.front ? '—' : esc(fmt(r.got, c))}</span>${own && r.p.user_id !== t.created_by ? `<button type="button" class="x" data-tpdel="${esc(r.p.id)}" aria-label="Remove ${esc(r.p.name)}">×</button>` : ''}</span>
       <span class="track"><i style="width:${r.front ? 100 : k.share ? clamp(r.got / k.share, 0, 1) * 100 : 0}%;background:${r.front ? 'var(--gold)' : r.state === 'paid' ? '#5aa469' : 'var(--wax)'}"></i></span>
       <p class="share">${pill(r)}</p></div>`).join('') || '<p class="empty">Nobody yet.</p>';
     const items = t.items.map(i => `<li><span>${esc(i.label)}</span><b>${esc(fmt(i.amount, c))}</b>${own ? `<button type="button" class="x sm" data-tidel="${esc(i.id)}" aria-label="Remove ${esc(i.label)}">×</button>` : ''}</li>`).join('') || '<li class="empty">Nothing on the bill yet.</li>';
-    const pays = t.payments.slice().reverse().map(p => `<li><span class="w"><span><b>${esc(nm(p.person_id))}</b> paid${p.note ? ' · ' + esc(p.note) : ''}</span><small>${esc(dateTxt(p.created_at))}</small></span><b class="repay">${esc(fmt(p.amount, c))}</b>${own ? `<button type="button" class="x sm" data-tpaydel="${esc(p.id)}" aria-label="Remove this payment">×</button>` : ''}</li>`).join('') || '<li class="empty">No payments yet.</li>';
+    const pays = t.payments.slice().reverse().map(p => `<li><span class="w"><span><b>${esc(nm(p.person_id))}</b> paid${p.note ? ' · ' + esc(p.note) : ''}</span><small>${esc(dateTxt(p.created_at))}${p.confirmed === false ? ' · <span class="st wait">waiting to be confirmed</span>' : ''}</small></span><b class="repay">${esc(fmt(p.amount, c))}</b>${own ? `<span class="pbtns">${p.confirmed === false && !t.closed ? `<button type="button" class="btn sm okpay" data-tpayok="${esc(p.id)}">Confirm</button>` : ''}<button type="button" class="x sm" data-tpaydel="${esc(p.id)}" aria-label="Remove this payment">×</button></span>` : ''}</li>`).join('') || '<li class="empty">No payments yet.</li>';
     const canPay = !t.closed && (own || mine);
     const payForm = !canPay ? '' : own
       ? `<form id="ttPayF" class="inline2 p3"><label>Who paid<select class="in" name="who">${k.rows.filter(r => !r.front).map(r => `<option value="${esc(r.p.id)}"${r.owe > 0.004 ? '' : ' disabled'}>${esc(r.p.name)}${r.owe > 0.004 ? ' · owes ' + esc(fmt(r.owe, c)) : ' · paid'}</option>`).join('')}</select></label><label>Amount<input class="in" name="amt" type="number" min="0.01" step="any" inputmode="decimal" required></label><label>Note<input class="in" name="note" maxlength="80" placeholder="Cash, GCash…"></label><button class="btn">Log payment</button></form>`
       : mine.front ? '<p class="small">You paid for everything up front. The others pay you back.</p>'
         : mine.owe <= 0.004 ? '<p class="small">Your share is paid. Thank you!</p>'
-          : `<form id="ttPayF" class="inline2"><input type="hidden" name="who" value="${esc(me.id)}"><label>I paid<input class="in" name="amt" type="number" min="0.01" step="any" inputmode="decimal" required value="${esc(String(mine.owe))}"></label><label>Note<input class="in" name="note" maxlength="80" placeholder="Cash, GCash…"></label><button class="btn">Log my payment</button></form>`;
+          : mine.owe - mine.wait <= 0.004 ? `<p class="small">You logged ${esc(fmt(mine.wait, c))}. It counts once ${esc(ownerP ? ownerP.name : 'the owner')} confirms they got it.</p>`
+          : `${mine.wait > 0 ? `<p class="small">You logged ${esc(fmt(mine.wait, c))} that ${esc(ownerP ? ownerP.name : 'the owner')} still has to confirm.</p>` : '<p class="small">Your payment shows as waiting until the tab owner confirms they got it.</p>'}<form id="ttPayF" class="inline2"><input type="hidden" name="who" value="${esc(me.id)}"><label>I paid<input class="in" name="amt" type="number" min="0.01" step="any" inputmode="decimal" required value="${esc(String(money(mine.owe - mine.wait)))}"></label><label>Note<input class="in" name="note" maxlength="80" placeholder="Cash, GCash…"></label><button class="btn">Log my payment</button></form>`;
     const summary = `<div class="tiles ttiles"><div class="tile"><span class="lbl">The bill</span><b>${esc(fmt(k.total, c))}</b></div><div class="tile"><span class="lbl">Each share</span><b>${esc(fmt(money(k.share), c))}</b><small>${t.people.length} ${t.people.length === 1 ? 'person' : 'people'}</small></div>
-      <div class="tile"><span class="lbl">${front ? 'Paid back to ' + esc(front.name) : 'Collected'}</span><b>${esc(fmt(k.collected, c))}</b><small>of ${esc(fmt(k.expected, c))}</small></div></div>
+      <div class="tile"><span class="lbl">${front ? 'Paid back to ' + esc(front.name) : 'Collected'}</span><b>${esc(fmt(k.collected, c))}</b><small>of ${esc(fmt(k.expected, c))}${k.waiting > 0 ? ` · ${esc(fmt(k.waiting, c))} waiting` : ''}</small></div></div>
       <p class="small tnote">${t.closed ? '🔒 This tab is settled.' : front ? `${esc(front.name)} paid the whole bill up front (abono). Everyone else owes ${esc(front.name)} their share.` : 'Nobody has paid up front yet: everyone chips in their share.'}${!t.closed && k.left > 0.004 ? ` Still to collect: <b>${esc(fmt(k.left, c))}</b>.` : !t.closed && k.total > 0 ? ' Everyone has paid! 🎉' : ''}</p>`;
     return `<div class="tthead"><div><h2>${esc(t.name)}</h2><p class="small">Opened by ${esc(ownerP ? ownerP.name : 'the owner')} · ${esc(dateTxt(t.created_at))}${own ? '' : ' · only they can change the bill'}</p></div>
       ${own ? `<div class="tcode"><span class="lbl">Tab code</span><b>${esc(t.invite_code)}</b><div class="row-btns"><button type="button" class="btn sm" data-tcopy>Copy</button><button type="button" class="btn sm" data-tshare>Share link</button></div></div>` : ''}</div>
@@ -1242,6 +1244,7 @@
     if (d.topen) { TT.sel = d.topen; TT.mode = 'view'; TT.preview = null; renderTavern(); return; }
     if (d.tpdel) { if (!confirmTap(b, 'tp' + d.tpdel, '?')) return; return tabDo(() => S.store.removeTabPerson(d.tpdel), 'Removed from the tab'); }
     if (d.tidel) { if (!confirmTap(b, 'ti' + d.tidel, '?')) return; return tabDo(() => S.store.deleteTabItem(d.tidel)); }
+    if (d.tpayok) return tabDo(async () => { await S.store.confirmTabPayment(d.tpayok); SFX.clink(); }, 'Payment confirmed');
     if (d.tpaydel) { if (!confirmTap(b, 'tpy' + d.tpaydel, '?')) return; return tabDo(() => S.store.deleteTabPayment(d.tpaydel), 'Payment removed'); }
     if ('tclose' in d) return tabDo(() => S.store.updateTab(t.id, { closed: !t.closed }), t.closed ? 'Tab reopened' : 'Tab marked as settled');
     if ('tnewcode' in d) return tabDo(() => S.store.newTabCode(t.id), 'New code made. The old one no longer works.');
@@ -1261,7 +1264,9 @@
     if (f.id === 'ttPayF') {
       const a = amountOf(f.amt), k = tabCalc(t), r = k.rows.find(x => x.p.id === f.who.value);
       if (!a || !r) return;
-      if (a > r.owe + 0.004) { toast(`That’s more than ${r.p.name}’s share (${fmt(r.owe, t.currency)} left)`); return; }
+      const own = t.created_by === S.uid, room = own ? r.owe : money(r.owe - r.wait);
+      if (a > room + 0.004) { toast(`That’s more than ${r.p.name}’s share (${fmt(room, t.currency)} left)`); return; }
+      if (!own) { tabDo(async () => { await S.store.addTabPayment(t.id, r.p.id, a, f.note.value.trim()); SFX.clink(); }, `Logged ${fmt(a, t.currency)}. It counts once the owner confirms it.`); return; }
       tabDo(async () => { await S.store.addTabPayment(t.id, r.p.id, a, f.note.value.trim()); a >= r.owe - 0.004 ? SFX.fanfare() : SFX.clink(); }, a >= r.owe - 0.004 ? `${r.p.name}’s share is paid!` : `Logged ${fmt(a, t.currency)} from ${r.p.name}`);
     }
   });

@@ -2,14 +2,14 @@
 
 A savings jar you share with your party. Log the coins you drop into your real piggy bank, and a dragon, dire wolf or phoenix hatches from its egg and grows as the hoard fills up. Everyone in the hoard sees the same jar, ledger and creature live, along with how much each person added.
 
-**Version 1.3.0** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+**Version 1.3.1** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 You can open `index.html` right away: with no keys in `config.js` it runs in **demo mode**, which saves to that browser only and has invites switched off. To share it with friends, follow the four steps below. None of them need you to write any code.
 
 ## Your setup so far
 
 - **Supabase project:** "Hoardling" in Vi's Databases, hosted in Singapore (`pleegtsbqsqaqxrlvwoa`).
-- **Database:** `supabase/schema.sql`, `supabase/v2.sql` and `supabase/v2-push.sql` have all been run on it, including the 1.2.0 security changes in `v2.sql`. **For 1.3, `supabase/v3.sql` also has to be run** (the Debt book and the Tavern tab need it). Until then those two pages say the update is missing; everything else works.
+- **Database:** `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v2-push.sql` and `supabase/v3.sql` have all been run on it. **For 1.3.1, `supabase/v4-security.sql` also has to be run** (the security fixes below). Push the app files first, then run it.
 - **Notifications:** the `notify` edge function is deployed. Its signing keys live in Supabase Vault, not in this folder.
 - **Keys:** `config.js` holds the project URL, the publishable key and the public push key.
 
@@ -29,6 +29,9 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 | `supabase/v2.sql` | Added in 1.1.0: goals, challenges, split, pet care, reasons, comments, reactions, notification rules |
 | `supabase/v2-push.sql` | Added in 1.1.0: hourly reminders (pg_cron) and access to the push keys |
 | `supabase/v3.sql` | Added in 1.3.0: the Debt book and Tavern tab tables, their security rules and live updates |
+| `supabase/v4-security.sql` | Added in 1.3.1: limits on guessing codes, flooding and backdating, tab payments the owner confirms, and tighter rules on what can be changed |
+| `vercel.json` | Security headers for the website (which sites the app may load from, no framing, and so on) |
+| `.gitignore`, `.vercelignore` | Keep secret files out of GitHub, and keep the Blender and database files off the public website |
 | `supabase/functions/notify/` | Edge function that sends push notifications |
 | `manifest.webmanifest`, `sw.js`, `icons/` | What makes it installable and load offline. Icons and store screenshots are rendered from the 3D scene |
 | `icons/promo-1920x1080.png` | Promo banner for the Play Store "feature graphic" or social posts |
@@ -39,7 +42,7 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 ## 1. Set up Supabase (about 5 minutes)
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql` and click **Run**. Then do the same, in order, with `supabase/v2.sql`, `supabase/v2-push.sql` and `supabase/v3.sql`. Running any of them again later is safe.
+2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql` and click **Run**. Then do the same, in order, with `supabase/v2.sql`, `supabase/v2-push.sql`, `supabase/v3.sql` and `supabase/v4-security.sql`. Running any of them again later is safe.
 3. Open **Authentication → Sign In / Providers** and turn on **Allow anonymous sign-ins**. This lets people use the app without making an account first. Leave **Email** on as well, so people can save their account later.
 4. Click **Connect** at the top of your project (or open **Settings → API Keys**). Copy the **Project URL** and the **publishable key**, which starts with `sb_publishable_`, into `config.js`. An older project's legacy `anon` key works too.
 
@@ -135,7 +138,24 @@ Added in 1.1.0 unless noted. The 1.2 and 1.3 look is described under **Look and 
 - **Guest accounts** are tied to one device. In **Settings → App**, add an email to keep your hoards if you switch phones, then use "Email me a link" on the new device.
 - **The window** shows the real time of day: a blue sky, a sunset, or a starry night with a moon over the castle.
 
+## Security
+
+Hoardling was checked against the usual ways people attack small apps. Each rule is enforced by the database, so it holds even for someone who skips the app and talks to Supabase directly with the public key.
+
+- **No admin pages.** There is no `/admin`. Owner-only actions (removing members, deleting a hoard, managing a tab) are checked by the database, not just hidden in the app.
+- **Changing an ID in the link does nothing.** Every table only shows rows to the people in that hoard or tab, and your Debt book only to you. A stranger with a real ID sees nothing.
+- **The key in the browser is the public one.** `config.js` holds only the publishable key and the public push key. The secret key, the push signing key and the reminder secret live in Supabase Vault. `.gitignore` keeps `.env` and key files out of GitHub.
+- **Prices and amounts can't be bent.** Amounts must be above zero and below a sane limit (no −1, no "NaN"), a jar can't go below empty, only the tab owner can change the bill, and nobody can set the date a coin or payment was logged.
+- **No faked payments.** A payment a member logs on a Tavern tab says "waiting to be confirmed" and doesn't count until the owner taps Confirm.
+- **No flooding.** At most 30 coins, 20 comments and 30 tab payments a minute per person.
+- **No promoting yourself.** You can only rename yourself; who owns a hoard or tab is set by the database and can't be changed.
+- **Codes can't be guessed.** After 10 wrong invite or tab codes in 15 minutes, that account has to wait.
+- **Names can't run code.** Everything people type is shown as plain text, and the security headers in `vercel.json` stop the page from running scripts from anywhere but this site and the Supabase library.
+- **No uploads, no AI.** Songs you pick play from your own device and are never uploaded, and the app has no AI to trick.
+
+If you ever move to a different Supabase project, change the project address in the `connect-src` part of `vercel.json` too, or the app won't be able to reach it.
+
 ## Good to know
 
 - Free Supabase projects can be paused after a period of no activity. If the app says it can't reach the hoard, open your Supabase dashboard and restore the project.
-- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v13` to `hoardling-v14`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.
+- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v14` to `hoardling-v15`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.

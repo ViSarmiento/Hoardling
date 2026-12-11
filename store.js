@@ -9,13 +9,15 @@
   const numA = r => ({ ...r, amount: Number(r.amount) });
   const byDate = (a, b) => String(a.created_at).localeCompare(String(b.created_at));
   const shapeDebt = d => ({ ...d, entries: (d.entries || []).map(numA).sort(byDate) });
-  const shapeTab = t => ({ ...t, people: (t.people || []).sort(byDate), items: (t.items || []).map(numA).sort(byDate), payments: (t.payments || []).map(numA).sort(byDate) });
+  const shapeTab = t => ({ ...t, people: (t.people || []).sort(byDate), items: (t.items || []).map(numA).sort(byDate), payments: (t.payments || []).map(numA).map(p => ({ ...p, confirmed: p.confirmed !== false })).sort(byDate) });
   const NEEDS_V3 = 'Debts and tavern tabs need the 1.3 database update (supabase/v3.sql). See the README.';
 
   function SupaStore() {
     if (!window.supabase) throw new Error('The Supabase library did not load. Check your internet connection.');
     const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     const ok = r => { if (r.error) throw new Error(r.error.message || 'Something went wrong'); return r.data; };
+    // a wrong code comes back as null (so the database can count wrong tries); turn that into a friendly error
+    const found = (v, msg) => { if (v == null) throw new Error(msg); return v; };
     const back = () => location.origin + location.pathname;
     return {
       mode: 'online', uid: null, user: null,
@@ -35,7 +37,7 @@
         if (o.goal_name) await this.updateHoard(id, { goal_name: o.goal_name });
         return id;
       },
-      async joinHoard(code, name) { return ok(await sb.rpc('join_hoard', { p_code: code, p_display_name: name })); },
+      async joinHoard(code, name) { return found(ok(await sb.rpc('join_hoard', { p_code: code, p_display_name: name })), 'No hoard has that invite code. Check it and try again.'); },
       async load(id) {
         const [h, m, e, c, r] = await Promise.all([
           sb.from('hoards').select('*').eq('id', id).maybeSingle(),
@@ -113,8 +115,8 @@
         return r.data.map(shapeTab);
       },
       async createTab(name, currency, myName) { return ok(await sb.rpc('create_tab', { p_name: name, p_currency: currency, p_my_name: myName })); },
-      async tabPreview(code) { return ok(await sb.rpc('tab_preview', { p_code: code })); },
-      async joinTab(code, personId, name) { return ok(await sb.rpc('join_tab', { p_code: code, p_person: personId || null, p_name: name || '' })); },
+      async tabPreview(code) { return found(ok(await sb.rpc('tab_preview', { p_code: code })), 'No tavern tab has that code. Check it and try again.'); },
+      async joinTab(code, personId, name) { return found(ok(await sb.rpc('join_tab', { p_code: code, p_person: personId || null, p_name: name || '' })), 'No tavern tab has that code. Check it and try again.'); },
       async leaveTab(id) { ok(await sb.rpc('leave_tab', { t: id })); },
       async newTabCode(id) { return ok(await sb.rpc('new_tab_code_for', { t: id })); },
       async updateTab(id, patch) { ok(await sb.from('tabs').update(patch).eq('id', id)); },
@@ -125,6 +127,7 @@
       async deleteTabItem(id) { ok(await sb.from('tab_items').delete().eq('id', id)); },
       async addTabPayment(tabId, personId, amount, note) { ok(await sb.from('tab_payments').insert({ tab_id: tabId, person_id: personId, amount, note: note || '' })); },
       async deleteTabPayment(id) { ok(await sb.from('tab_payments').delete().eq('id', id)); },
+      async confirmTabPayment(id) { ok(await sb.from('tab_payments').update({ confirmed: true }).eq('id', id)); },
       subscribeTabs(cb) {
         const ch = sb.channel('tabs-' + this.uid);
         ['tabs', 'tab_people', 'tab_items', 'tab_payments'].forEach(t => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, cb));
@@ -182,7 +185,8 @@
           db.tabs.push({ id: t, name: 'Group project supplies', currency: 'PHP', created_by: 'me', invite_code: 'T' + code().slice(1), fronted_by: ps[1].id, closed: false, created_at: new Date(t0 - 3 * day).toISOString() });
           db.tabPeople.push(...ps);
           [['Illustration board', 640], ['Paint and brushes', 780], ['Snacks', 380]].forEach(([l, a]) => db.tabItems.push({ id: uuid(), tab_id: t, label: l, amount: a, created_at: now() }));
-          db.tabPayments.push({ id: uuid(), tab_id: t, person_id: ps[2].id, amount: 450, note: 'GCash', created_by: 'me', created_at: new Date(t0 - day).toISOString() });
+          db.tabPayments.push({ id: uuid(), tab_id: t, person_id: ps[2].id, amount: 450, note: 'GCash', created_by: 'me', confirmed: true, created_at: new Date(t0 - day).toISOString() });
+          db.tabPayments.push({ id: uuid(), tab_id: t, person_id: ps[3].id, amount: 300, note: 'Cash', created_by: 'jo', confirmed: false, created_at: new Date(t0 - 3600e3).toISOString() });
         }
         save(); return id;
       },
@@ -248,8 +252,9 @@
       },
       async addTabItem(tabId, label, amount) { db.tabItems.push({ id: uuid(), tab_id: tabId, label, amount, created_at: now() }); save(); },
       async deleteTabItem(id) { db.tabItems = db.tabItems.filter(i => i.id !== id); save(); },
-      async addTabPayment(tabId, personId, amount, note) { db.tabPayments.push({ id: uuid(), tab_id: tabId, person_id: personId, amount, note: note || '', created_by: 'me', created_at: now() }); save(); },
+      async addTabPayment(tabId, personId, amount, note) { db.tabPayments.push({ id: uuid(), tab_id: tabId, person_id: personId, amount, note: note || '', created_by: 'me', confirmed: true, created_at: now() }); save(); },
       async deleteTabPayment(id) { db.tabPayments = db.tabPayments.filter(p => p.id !== id); save(); },
+      async confirmTabPayment(id) { const p = db.tabPayments.find(x => x.id === id); if (p) p.confirmed = true; save(); },
       subscribeTabs() { return () => { }; },
       notify() { },
       pushReady() { return false; },

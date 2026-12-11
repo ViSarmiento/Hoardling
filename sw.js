@@ -1,5 +1,5 @@
 /* Offline cache for Hoardling. Bump VERSION when you change app files. */
-const VERSION = 'hoardling-v13';
+const VERSION = 'hoardling-v14';
 const SHELL = ['./', './index.html', './styles.css', './art3d/parts.js', './art.js', './store.js', './app.js', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -33,7 +33,9 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || './', self.location.origin).href;
+  let url = new URL((e.notification.data && e.notification.data.url) || './', self.location.origin);
+  if (url.origin !== self.location.origin) url = new URL('./', self.location.origin);   // a notification can only open Hoardling itself
+  url = url.href;
   const hoard = new URL(url).searchParams.get('hoard');
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const w = list.find(c => new URL(c.url).origin === self.location.origin);

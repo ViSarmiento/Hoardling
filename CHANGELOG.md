@@ -4,6 +4,24 @@ All notable changes to Hoardling are listed here, newest first. Version numbers 
 
 The `sw.js` cache name for each release is in brackets. Raise it whenever app files change, so installed copies update.
 
+## [1.3.1] - 2026-12-12 (`hoardling-v14`)
+
+A security update. The app was checked against a list of common attacks on small apps; this release closes the ones that applied. Run `supabase/v4-security.sql` after pushing.
+
+### Added
+- **Tab payments wait for the owner:** when a member logs their own payment on a Tavern tab, it shows as "waiting to be confirmed" and doesn't count towards their share until the tab owner taps **Confirm**. Payments the owner logs count straight away. This stops anyone from marking themselves as paid without paying.
+- **Security headers** in `vercel.json`: the page may only run scripts from this site and the Supabase library, can't be shown inside another site, and doesn't share more of its address than needed.
+- `.gitignore` keeps `.env` and key files out of GitHub, and `.vercelignore` keeps the Blender file, database files and docs off the public website.
+- A **Security** section in the README.
+
+### Fixed
+- **Guessing invite codes:** after 10 wrong hoard or tab codes in 15 minutes, that account has to wait before trying again.
+- **Backdating:** the date of a coin, comment, reaction or tab payment is now always set by the database, so streaks and challenges can't be faked.
+- **Flooding:** at most 30 coins, 20 comments and 30 tab payments a minute per person, which also stops a flood of notifications.
+- **Tab owners** can now change only a tab's name, currency, who paid up front and whether it's settled, not who owns it or its code. Payments and the "paid up front" person must be on that tab, and an owner can't add a stranger's account to a tab.
+- **Odd values:** a jar goal can no longer be "NaN" or endless, and Debt book and Tavern tab currencies must be one the app knows.
+- **Notification taps** can only open Hoardling itself.
+
 ## [1.3.0] - 2026-12-12 (`hoardling-v13`)
 
 Two new pages for money between friends (the Debt book and the Tavern tab), a lilac dragon, new start-up screens, and fixes for the phone tab bar and the installed app. This version includes everything that was planned for 1.2.1.
@@ -93,7 +111,8 @@ First version.
 - An installable web app that works offline, ready for PWABuilder to wrap into an Android APK.
 - Supabase database with security rules and live updates (`supabase/schema.sql`).
 
-[1.3.0]: https://github.com/ViSarmiento/hoardling/compare/f68a163...HEAD
+[1.3.1]: https://github.com/ViSarmiento/hoardling/compare/acf00bf...HEAD
+[1.3.0]: https://github.com/ViSarmiento/hoardling/compare/f68a163...acf00bf
 [1.2.0]: https://github.com/ViSarmiento/hoardling/compare/487b705...f68a163
 [1.1.0]: https://github.com/ViSarmiento/hoardling/compare/4e53771...487b705
 [1.0.1]: https://github.com/ViSarmiento/hoardling/compare/ab4b9da...4e53771
