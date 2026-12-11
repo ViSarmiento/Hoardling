@@ -4,6 +4,11 @@ All notable changes to Hoardling are listed here, newest first. Version numbers 
 
 The `sw.js` cache name for each release is in brackets. Raise it whenever app files change, so installed copies update.
 
+## [1.3.3] - 2026-12-12 (`hoardling-v16`)
+
+### Fixed
+- **The dragon egg was invisible.** Since 1.3.0 a new dragon jar showed an empty nest (and an empty "Wanted" poster, egg picker and bestiary card), because the lavender egg picture was rendered with all its parts switched off. It's re-rendered: lavender with pink spots, the same shape and outline as the wolf and phoenix eggs.
+
 ## [1.3.2] - 2026-12-12 (`hoardling-v15`)
 
 Sign-in on the title screen, and a title screen for invite links. Run `supabase/v5-invite-preview.sql` after pushing.
@@ -128,7 +133,8 @@ First version.
 - An installable web app that works offline, ready for PWABuilder to wrap into an Android APK.
 - Supabase database with security rules and live updates (`supabase/schema.sql`).
 
-[1.3.2]: https://github.com/ViSarmiento/hoardling/compare/c2c88df...HEAD
+[1.3.3]: https://github.com/ViSarmiento/hoardling/compare/3f74e12...HEAD
+[1.3.2]: https://github.com/ViSarmiento/hoardling/compare/c2c88df...3f74e12
 [1.3.1]: https://github.com/ViSarmiento/hoardling/compare/acf00bf...c2c88df
 [1.3.0]: https://github.com/ViSarmiento/hoardling/compare/f68a163...acf00bf
 [1.2.0]: https://github.com/ViSarmiento/hoardling/compare/487b705...f68a163

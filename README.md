@@ -2,7 +2,7 @@
 
 A savings jar you share with your party. Log the coins you drop into your real piggy bank, and a dragon, dire wolf or phoenix hatches from its egg and grows as the hoard fills up. Everyone in the hoard sees the same jar, ledger and creature live, along with how much each person added.
 
-**Version 1.3.2** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+**Version 1.3.3** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 You can open `index.html` right away: with no keys in `config.js` it runs in **demo mode**, which saves to that browser only and has invites switched off. To share it with friends, follow the four steps below. None of them need you to write any code.
 
@@ -161,4 +161,4 @@ If you ever move to a different Supabase project, change the project address in 
 ## Good to know
 
 - Free Supabase projects can be paused after a period of no activity. If the app says it can't reach the hoard, open your Supabase dashboard and restore the project.
-- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v15` to `hoardling-v16`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.
+- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v16` to `hoardling-v17`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.
