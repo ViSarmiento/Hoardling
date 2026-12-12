@@ -4,6 +4,25 @@ All notable changes to Hoardling are listed here, newest first. Version numbers 
 
 The `sw.js` cache name for each release is in brackets. Raise it whenever app files change, so installed copies update.
 
+## [1.4.0] - 2026-12-12 (`hoardling-v17`)
+
+A new way to move around the app, a welcome tour, and a reworked tavern. No database changes.
+
+### Added
+- **The scroll shelf.** The tab bar and its arrows are gone. Every section is now a rolled-up paper scroll (modelled in Blender: cream paper, turned wooden knobs, a brown ribbon bow) standing on a wooden shelf, each with a name plaque and icon. Tap one: the bow comes undone, the scroll lifts off the shelf, twists flat and unrolls into the reading area. The section's name is written at the top of the paper. Tapping another rolls the open one back onto the shelf first. Phones show two shelves of four; computers show one long shelf.
+- **One size for every section.** All sections share the same paper size (about 70% of the screen); longer content scrolls inside the paper instead of stretching the page. The paper stays cream parchment with dark ink in dark mode too.
+- **Welcome guide** for new players: an eight-page tour in a parchment window that lights up each part of the screen it explains (the beast, feed and play, adding coins, the scroll shelf, Debts and Tavern tab, Bestiary and Settings, inviting your party and saving a guest account). It shows once per phone or browser, can be skipped, works with the arrow keys and Esc, and can be replayed from Settings → App → **Show the guide again**.
+- **Tavern lighting that follows the clock.** Day: lamps off, sunlight slanting through the window panes onto the platform, dust drifting in the beams. Dusk: orange evening light, lanterns on. Night: a dark room lit by the chandelier and lanterns, which gently flicker. A soft vignette frames the scene, a little stronger at night.
+- **The bard's lyre** (modelled in Blender: carved wooden body, twisted golden arms with scroll tips, six strings, a flame-carved sound hole and two carved faces) replaces the spinning record in Bard's corner. It sways and a glint runs across the strings while music plays.
+
+### Changed
+- **The tavern, re-rendered.** The table is gone: the beast, chest and lute now stand on a low wooden plank platform with nailed boards and corner posts. A bar counter on the left holds the mug of ale. The wooden floor is now irregular cobblestones, and walls, wood and stone have texture (plaster, wood grain, stone grain). Soft shadows sit under the platform, the counter and the barrels.
+- The scene shows a little more at the bottom, so the platform's front and the floor are visible. The beast, chest and lute haven't moved.
+- The "Wanted" poster hangs a little higher so it doesn't cover the mug on the bar.
+
+### Fixed
+- The tavern lamps and chandelier candles no longer glow in broad daylight.
+
 ## [1.3.3] - 2026-12-12 (`hoardling-v16`)
 
 ### Fixed
@@ -133,7 +152,8 @@ First version.
 - An installable web app that works offline, ready for PWABuilder to wrap into an Android APK.
 - Supabase database with security rules and live updates (`supabase/schema.sql`).
 
-[1.3.3]: https://github.com/ViSarmiento/hoardling/compare/3f74e12...HEAD
+[1.4.0]: https://github.com/ViSarmiento/hoardling/compare/904c9da...HEAD
+[1.3.3]: https://github.com/ViSarmiento/hoardling/compare/3f74e12...904c9da
 [1.3.2]: https://github.com/ViSarmiento/hoardling/compare/c2c88df...3f74e12
 [1.3.1]: https://github.com/ViSarmiento/hoardling/compare/acf00bf...c2c88df
 [1.3.0]: https://github.com/ViSarmiento/hoardling/compare/f68a163...acf00bf

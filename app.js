@@ -35,7 +35,7 @@
   const dayKey = t => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
   const ago = iso => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
 
-  const S = { store: null, uid: null, hoards: [], id: null, data: null, dir: 1, tab: 'ledger', filter: 'all', shown: 30, unsub: null, stageSeen: {}, species: 'dragon', sky: null };
+  const S = { store: null, uid: null, hoards: [], id: null, data: null, dir: 1, tab: 'ledger', unrolled: false, filter: 'all', shown: 30, unsub: null, stageSeen: {}, species: 'dragon', sky: null };
 
   /* ---------- helpers ---------- */
   const cur = () => (S.data ? S.data.hoard.currency : 'PHP');
@@ -128,7 +128,7 @@
     const h = S.data.hoard, c = calc(), sp = h.species, scene = $('scene');
     if (!animate) scene.classList.add('still');
     const sky = Art.skyMode(new Date().getHours());
-    if (sky !== S.sky) { $('room').innerHTML = Art.room(sky); S.sky = sky; }
+    if (sky !== S.sky) { $('room').innerHTML = Art.room(sky); $('light').innerHTML = lightLayer(sky); $('scene').closest('.scard').classList.toggle('night', sky === 'night'); S.sky = sky; }
     if (!$('luteG').firstChild) $('luteG').innerHTML = `<g class="lute">${Art.lute()}</g>`;
     const mode = S.petUntil > Date.now() ? 'happy' : c.mood === 1 && !S.music ? 'sleep' : 'open';
     Art.preload(sp);
@@ -229,9 +229,11 @@
   const TABS = ['ledger', 'party', 'goals', 'stats', 'debts', 'tavern', 'bestiary', 'settings'];
   function renderTabs(animate) {
     document.querySelectorAll('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
-    TABS.forEach(t => { $('p-' + t).hidden = t !== S.tab; });
+    buildRack();
+    TABS.forEach(t => { const p = $('p-' + t); makeScroll(p); p.hidden = !(S.unrolled && t === S.tab) && !p.classList.contains('moving'); });
     placeTabs(); tabEnds();
-    if (animate) { const p = $('p-' + S.tab); p.classList.remove('unroll'); void p.offsetWidth; p.classList.add('unroll'); }
+    document.querySelectorAll('#rack .slot').forEach(b => { const out = S.unrolled && b.dataset.tab === S.tab; b.classList.toggle('out', out); b.setAttribute('aria-pressed', out); });
+    $('rackHint').hidden = S.unrolled || !!document.querySelector('.panel.moving');
   }
   // phone carousel: centre the current section; its neighbours peek in, blurred
   function placeTabs() {
@@ -245,7 +247,215 @@
     nav.scrollLeft = 0;
     track.style.transform = `translateX(${Math.round(W / 2 - (i * (tw + 4) + tw / 2))}px)`;
   }
-  function goTab(t) { if (t === S.tab) return; S.tab = t; renderTabs(true); sectionData(); SFX.tick(); }
+  function goTab(t) { if (t === S.tab && S.unrolled) return; pickScroll(t); }
+  // ---------- lighting over the tavern: sunlight through the window by day, lanterns and candles at dusk and night ----------
+  // positions are in scene units, measured from the Blender camera (chandelier, wall lanterns, lit windows, the table)
+  function lightLayer(sky) {
+    const warm = sky === 'night' ? .95 : sky === 'dusk' ? .6 : 0, dark = sky === 'night' ? .55 : sky === 'dusk' ? .22 : 0;
+    const L = [[250, 175, 75], [550, 175, 75], [174, 222, 60], [626, 222, 60]];
+    const glow = (id, c, a) => `<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${a}"/><stop offset=".45" stop-color="${c}" stop-opacity="${a * .45}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
+    const hole = id => `<radialGradient id="${id}"><stop offset="0" stop-color="#000"/><stop offset=".55" stop-color="#000" stop-opacity=".7"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>`;
+    let out = `<defs>${glow('lgW', '#ffb04a', .55)}${glow('lgC', '#ffc96b', .5)}${hole('lgH')}
+      <filter id="lgBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+      <filter id="lgSoft" x="-30%" y="-10%" width="160%" height="120%"><feGaussianBlur stdDeviation="3.5"/></filter>
+      <linearGradient id="lgRay" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="446"><stop offset="0" stop-color="${sky === 'dusk' ? '#ffb066' : '#fff6da'}" stop-opacity=".05"/><stop offset=".18" stop-color="${sky === 'dusk' ? '#ffb066' : '#fff6da'}" stop-opacity=".42"/><stop offset=".75" stop-color="${sky === 'dusk' ? '#ff9a4a' : '#fff1c4'}" stop-opacity=".22"/><stop offset="1" stop-color="${sky === 'dusk' ? '#ff9a4a' : '#fff1c4'}" stop-opacity=".08"/></linearGradient>
+      <linearGradient id="lgSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky === 'dusk' ? '#ffb46a' : '#fff6d8'}" stop-opacity="${sky === 'dusk' ? .42 : .5}"/><stop offset="1" stop-color="${sky === 'dusk' ? '#ff9a4a' : '#fff1c4'}" stop-opacity="0"/></linearGradient>
+      <mask id="lgM" maskUnits="userSpaceOnUse" x="-200" y="-300" width="1200" height="1000"><rect x="-200" y="-300" width="1200" height="1000" fill="#fff"/>
+        ${L.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r * 1.6}" fill="url(#lgH)"/>`).join('')}
+        <ellipse cx="400" cy="-10" rx="230" ry="200" fill="url(#lgH)"/><ellipse cx="400" cy="430" rx="330" ry="120" fill="url(#lgH)"/></mask></defs>`;
+    // the room gets darker at dusk and night, except where the lights reach
+    if (dark) out += `<rect class="lg-dark" x="-200" y="-300" width="1200" height="1000" fill="#0d0714" opacity="${dark}" mask="url(#lgM)"/>`;
+    // a shaft of sun (or low orange evening sun) through the big window onto the table
+    if (sky === 'dusk') out += `<rect x="-200" y="-300" width="1200" height="1000" fill="#ff7a2e" opacity=".13" class="lg-tint"/>`;
+    if (sky !== 'night') {
+      // sunlight through the two halves of the big window, slanting down to the left and landing on the platform as a window-shaped patch;
+      // the gap between the beams is the shadow of the window's centre bar. Evening sun comes in lower and longer.
+      const dusk = sky === 'dusk', k = dusk ? 1.25 : .62, c1 = dusk ? '#ffb066' : '#fff4d2', y0 = 150, y1 = 446;
+      const shift = y => -(y - y0) * k;
+      const panes = [[344, 394], [406, 456]];
+      const beam = ([a, b], i) => `<polygon points="${a},${y0} ${b},${y0} ${b + shift(y1)},${y1} ${a + shift(y1)},${y1}" fill="url(#lgRay)"/>`;
+      const patch = ([a, b]) => { const x0 = a + shift(y1) - 6, x1 = b + shift(y1) + 6; return `<polygon points="${x0 + 10},${y1 - 22} ${x1 + 10},${y1 - 22} ${x1},${y1 + 4} ${x0},${y1 + 4}" fill="${c1}"/>`; };
+      out += `<g class="lg-sun" style="--o:${dusk ? .75 : .9}"><g filter="url(#lgSoft)">${panes.map(beam).join('')}</g>
+        <g filter="url(#lgBlur)" opacity="${dusk ? .4 : .5}">${panes.map(patch).join('')}</g>
+        ${sky === 'day' ? Array.from({ length: 10 }, (_, i) => { const y = 190 + (i * 41) % 240, x = 360 + (i * 29) % 80 + shift(y); return `<circle class="mote" cx="${x.toFixed(0)}" cy="${y}" r="${1.1 + (i % 3) * .5}" fill="#fff8e1" style="--d:${6 + i % 4}s;--x:${(i % 2 ? 1 : -1) * (6 + i)}px"/>`; }).join('') : ''}</g>`;
+    }
+    // lantern and candle glow, gently flickering
+    if (warm) out += `<g class="lg-warm" style="--a:${warm}">${L.map(([x, y, r], i) => `<circle class="flick" style="--f:${2.1 + i * .37}s" cx="${x}" cy="${y}" r="${r}" fill="url(#lgW)"/>`).join('')}
+      <ellipse class="flick" style="--f:2.7s" cx="400" cy="-30" rx="190" ry="120" fill="url(#lgC)"/>
+      <ellipse class="flick" style="--f:3.3s" cx="400" cy="432" rx="300" ry="60" fill="url(#lgC)" opacity="${sky === 'night' ? .75 : .45}"/></g>`;
+    return out;
+  }
+  // ---------- the scroll shelf: every section is a rolled-up scroll; tap one and it unrolls into the reading area ----------
+  const ICON = { ledger: '🪙', party: '👥', goals: '🎯', stats: '📊', debts: '🪶', tavern: '🍺', bestiary: '📖', settings: '⚙️' };
+  const tabName = t => ((document.querySelector(`.tabs [data-tab="${t}"]`) || {}).textContent || t).trim();
+  const rollHTML = bow => `<div class="rollx${bow ? '' : ' plain'}" aria-hidden="true"><i class="k"></i><i class="b"></i><i class="k"></i>${bow ? '<i class="bow"></i>' : ''}</div>`;
+  const RATIO = 5.38;   // a closed scroll is 5.38 times as long as it is thick
+  function buildRack() {
+    const r = $('rack'); if (r.childElementCount) return;
+    r.innerHTML = TABS.map(t => `<button type="button" class="slot" data-tab="${t}" aria-pressed="false"><span class="sc"><img src="art3d/scroll-closed.webp" alt=""></span><span class="plq"><span aria-hidden="true">${ICON[t]}</span>${esc(tabName(t))}</span></button>`).join('');
+    r.onclick = e => { const b = e.target.closest('.slot'); if (b) pickScroll(b.dataset.tab); };
+  }
+  function makeScroll(p) {
+    if (p.querySelector(':scope > .sheet')) return;
+    const sheet = document.createElement('div'), inner = document.createElement('div');
+    sheet.className = 'sheet'; inner.className = 'sheet-in';
+    while (p.firstChild) inner.appendChild(p.firstChild);
+    const name = tabName(p.id.slice(2));
+    inner.insertAdjacentHTML('afterbegin', `<h2 class="sheet-title">${esc(name)}</h2>`);
+    // the section's own heading would repeat the name written at the top of the paper
+    const dup = [...inner.querySelectorAll('h2:not(.sheet-title)')].find(h => h.textContent.trim() === name); if (dup) dup.classList.add('dupe');
+    sheet.appendChild(inner); p.appendChild(sheet);
+    p.insertAdjacentHTML('beforeend', rollHTML(false).replace('rollx', 'rollx rtop') + rollHTML(false).replace('rollx', 'rollx rbot'));
+  }
+  const motionOK = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  // a loose roll that flies between the shelf and the reading area
+  function flyer() { document.body.insertAdjacentHTML('beforeend', rollHTML(true).replace('rollx', 'rollx flyer')); return document.body.lastElementChild; }
+  const upright = img => { const r = img.getBoundingClientRect(), W = r.height, H = W / RATIO; return { left: r.left + r.width / 2 - W / 2 + 'px', top: r.top + r.height / 2 - H / 2 + 'px', width: W + 'px', height: H + 'px', transform: 'rotate(90deg)' }; };
+  const flatAt = el => { const r = el.getBoundingClientRect(); return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', transform: 'rotate(0deg)' }; };
+  async function intoView() {
+    const a = $('rack').getBoundingClientRect();
+    if (a.top < 0 || a.top > innerHeight * .35) { $('rack').scrollIntoView({ behavior: motionOK() ? 'smooth' : 'auto', block: 'start' }); await wait(motionOK() ? 420 : 0); }
+  }
+  let BUSY = false;
+  async function pickScroll(t) {
+    if (BUSY) return;
+    if (S.unrolled && S.tab === t) { BUSY = true; try { await rollUp(); } finally { BUSY = false; } return; }   // tapping the open scroll's spot rolls it back up
+    BUSY = true; SFX.tick();
+    try {
+      if (S.unrolled) await rollUp();
+      S.tab = t; S.unrolled = false; sectionData();
+      await unroll(t);
+    } finally { BUSY = false; }
+  }
+  async function unroll(t) {
+    const p = $('p-' + t), slot = document.querySelector(`#rack .slot[data-tab="${t}"]`), img = slot.querySelector('img');
+    p.querySelector('.sheet-in').scrollTop = 0;
+    if (!motionOK()) { S.unrolled = true; renderTabs(); return; }
+    await intoView();
+    p.classList.add('moving'); p.hidden = false; $('rackHint').hidden = true;
+    const top = p.querySelector('.rollx.rtop'), bot = p.querySelector('.rollx.rbot'), sheet = p.querySelector('.sheet');
+    const f = flyer(), from = upright(img), to = flatAt(top);
+    Object.assign(f.style, from); slot.classList.add('out');
+    // 1. the bow comes undone, 2. the scroll lifts off the shelf, twists flat and lands at the top of the reading area
+    f.querySelector('.bow').animate([{ opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%,-80%) scale(1.5) rotate(20deg)' }], { duration: 300, easing: 'ease-in', fill: 'forwards' });
+    const lift = { ...from, top: parseFloat(from.top) - 26 + 'px', transform: 'rotate(80deg)', offset: .22 };
+    await f.animate([from, lift, { ...to, top: parseFloat(to.top) - 14 + 'px', transform: 'rotate(-2deg)', offset: .85 }, to],
+      { duration: 820, delay: 180, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' }).finished;
+    f.remove(); p.classList.add('unrolling'); SFX.clink();
+    // 3. it unrolls downward: the bottom roller slides down and the paper shows behind it
+    const H = p.clientHeight, dur = 820, ease = 'cubic-bezier(.33,.55,.25,1)';
+    sheet.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)' }], { duration: dur, easing: ease });
+    p.querySelector('.sheet-in').animate([{ opacity: .2 }, { opacity: 1 }], { duration: dur, easing: 'ease-out' });
+    await bot.animate([{ transform: `translateY(${-H}px)` }, { transform: 'translateY(0)' }], { duration: dur, easing: ease }).finished;
+    p.classList.remove('moving', 'unrolling'); S.unrolled = true; renderTabs();
+  }
+  async function rollUp() {
+    const t = S.tab, p = $('p-' + t), slot = document.querySelector(`#rack .slot[data-tab="${t}"]`), img = slot.querySelector('img');
+    if (!motionOK()) { S.unrolled = false; renderTabs(); return; }
+    await intoView();
+    p.classList.add('moving', 'unrolling');
+    const top = p.querySelector('.rollx.rtop'), bot = p.querySelector('.rollx.rbot'), sheet = p.querySelector('.sheet'), H = p.clientHeight;
+    // the paper rolls back up into the top roller…
+    sheet.animate([{ clipPath: 'inset(0 0 0% 0)' }, { clipPath: 'inset(0 0 100% 0)' }], { duration: 420, easing: 'ease-in', fill: 'forwards' });
+    await bot.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-H}px)` }], { duration: 420, easing: 'ease-in', fill: 'forwards' }).finished;
+    // …and the roll goes back on the shelf, standing up, with its bow tied again
+    const f = flyer(), from = flatAt(top), to = upright(img);
+    f.querySelector('.bow').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 300, fill: 'both' });
+    p.classList.add('gone');
+    await f.animate([from, { ...to, top: parseFloat(to.top) - 20 + 'px', transform: 'rotate(84deg)', offset: .8 }, to], { duration: 520, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' }).finished;
+    f.remove(); p.getAnimations({ subtree: true }).forEach(a => a.cancel()); p.classList.remove('moving', 'unrolling', 'gone');
+    S.unrolled = false; renderTabs();
+  }
+  // ---------- the welcome guide: a one-time tour for new players, with a spotlight on each part it explains ----------
+  const GUIDE_KEY = 'hoardling-guide-done';
+  const slotSel = (...t) => t.map(x => `#rack .slot[data-tab="${x}"]`);
+  const GUIDE = [
+    { title: 'Welcome to Hoardling!', art: 'pet', body: c => `<p>A savings jar you share with your friends, guarded by a little beast that grows as the jar fills up.</p><p>Here’s a quick look around. It takes about a minute.</p>` },
+    { title: 'Your beast', at: ['.scard'], body: c => `<p>This is <b>${esc(S.data.hoard.pet_name)}</b>. It starts as an egg, hatches, and grows through five stages as your party gets closer to the goal.</p><p>Tap it to give it a pat. Tap the lute for some tavern music.</p>` },
+    { title: 'Feed it and play', at: ['#care'], body: c => `<p>Your beast gets hungry and bored. Feed it every few hours and play with it now and then to keep it happy.</p><p>Anyone in the party can do it, so take turns!</p>` },
+    { title: 'Drop coins in', at: ['#coinF .bal', '#go'], body: c => `<p>Saved some money? Type the amount and tap <b>Feed the hoard</b>. Took some out? Switch to <b>Coins out</b> first.</p><p>Everyone in your party sees every entry. The <b>Count coins</b> button helps you add up a pile of bills and coins.</p>` },
+    { title: 'The scroll shelf', at: ['#rack'], body: c => `<p>Everything else lives on these scrolls. Tap one to unroll it; tap its empty spot to roll it back up.</p><ul><li><b>Ledger:</b> every coin in and out</li><li><b>Party:</b> who’s in, and your invite code</li><li><b>Goals:</b> your goal, streaks and challenges</li><li><b>Stats:</b> charts of your saving</li></ul>` },
+    { title: 'Money between friends', at: slotSel('debts', 'tavern'), body: c => `<ul><li><b>Debts:</b> your private list of who borrowed from you and what they’ve paid back. Only you can see it.</li><li><b>Tavern tab:</b> split a group bill. Whoever paid up front can see what everyone owes, and each person logs what they paid.</li></ul>` },
+    { title: 'Bestiary and Settings', at: slotSel('bestiary', 'settings'), body: c => `<ul><li><b>Bestiary:</b> every beast and stage you’ve unlocked.</li><li><b>Settings:</b> notifications, light or dark, sounds, and saving your account.</li></ul>` },
+    { title: 'Bring your party!', art: 'pet', body: c => `<p>Share your invite code from the <b>Party</b> scroll so friends can join your jar.</p>${S.store.mode === 'demo' || S.store.isGuest() ? '<p>Playing as a guest? Save your hoard with your email (on the title screen or in Settings) so you never lose it.</p>' : ''}<p>You can see this guide again any time from <b>Settings → App</b>.</p>` },
+  ];
+  let G = null;
+  function guideRect(sels) {
+    const rs = sels.map(q => document.querySelector(q)).filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width || r.height);
+    if (!rs.length) return null;
+    const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)), R = Math.max(...rs.map(r => r.right)), B = Math.max(...rs.map(r => r.bottom));
+    return { left: l - 8, top: t - 8, width: R - l + 16, height: B - t + 16 };
+  }
+  function guidePlace() {
+    if (!G) return;
+    const step = GUIDE[G.i], hole = $('gHole'), card = $('gCard'), r = step.at && guideRect(step.at), phone = matchMedia('(max-width:640px)').matches;
+    if (r) Object.assign(hole.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', opacity: 1 });
+    else Object.assign(hole.style, { left: innerWidth / 2 + 'px', top: innerHeight / 2 + 'px', width: '0px', height: '0px', opacity: 1 });
+    card.style.left = card.style.top = card.style.bottom = card.style.right = '';
+    card.classList.toggle('centre', !r);
+    if (!r) return;
+    const ch = card.offsetHeight, cw = card.offsetWidth;
+    if (phone) {   // a sheet at the bottom of the screen, or at the top when the spotlight is down low
+      if (r.top > innerHeight - r.top - r.height) card.style.top = '12px'; else card.style.bottom = '12px';
+      return;
+    }
+    const below = r.top + r.height + 14, above = r.top - ch - 14;
+    let top = below + ch < innerHeight - 8 ? below : above > 8 ? above : Math.max(8, innerHeight - ch - 8);
+    let left = Math.min(Math.max(12, r.left + r.width / 2 - cw / 2), innerWidth - cw - 12);
+    if (top !== below && top !== above) {   // no room above or below: sit beside it
+      left = r.left + r.width + 14 + cw < innerWidth ? r.left + r.width + 14 : Math.max(12, r.left - cw - 14);
+      top = Math.min(Math.max(8, r.top), innerHeight - ch - 8);
+    }
+    card.style.left = left + 'px'; card.style.top = top + 'px';
+  }
+  async function guideShow(i) {
+    G.i = i; const step = GUIDE[i], c = calc();
+    $('gStep').textContent = `Step ${i + 1} of ${GUIDE.length}`;
+    $('gTitle').textContent = step.title; $('gBody').innerHTML = step.body(c);
+    $('gArt').innerHTML = step.art ? beastStage(S.data.hoard.species, c.st) : ''; $('gArt').hidden = !step.art;
+    $('gDots').innerHTML = GUIDE.map((_, j) => `<i class="${j === i ? 'on' : j < i ? 'past' : ''}"></i>`).join('');
+    $('gBack').hidden = i === 0; $('gNext').textContent = i === GUIDE.length - 1 ? 'Start hoarding' : 'Next';
+    $('gSkip').hidden = i === GUIDE.length - 1;
+    const b = step.at && guideRect(step.at);
+    if (b) {
+      // phones: put the lit part near the top, leaving the bottom of the screen for the window; desktop: centre it
+      const phone = matchMedia('(max-width:640px)').matches, ch = $('gCard').offsetHeight, room = innerHeight - ch - 40;
+      // a spot near the top that leaves the rest of the screen for the window
+      const y = scrollY + b.top - 16 - Math.max(0, (room - b.height) / 2 - 10);
+      const fits = b.top >= 8 && b.top + b.height <= innerHeight - 8 && (b.top - ch - 22 > 8 || b.top + b.height + ch + 22 < innerHeight - 8);
+      const need = phone ? b.top < 8 || b.top + b.height > room : !fits;
+      if (need) { scrollTo({ top: Math.max(0, y), behavior: motionOK() ? 'smooth' : 'auto' }); await wait(motionOK() ? 500 : 30); }
+    }
+    guidePlace(); $('gNext').focus({ preventScroll: true });
+  }
+  function guideEnd() {
+    if (!G) return;
+    try { localStorage.setItem(GUIDE_KEY, '1'); } catch (e) { }
+    const g = $('guide'); g.classList.add('out');
+    setTimeout(() => { g.hidden = true; g.classList.remove('out'); }, 350);
+    removeEventListener('scroll', guidePlace); removeEventListener('resize', guidePlace); document.removeEventListener('keydown', G.key);
+    G = null;
+  }
+  function guideStart() {
+    if (G || !S.data) return;
+    G = { i: 0, key: e => { if (e.key === 'Escape') guideEnd(); else if (e.key === 'ArrowRight') $('gNext').click(); else if (e.key === 'ArrowLeft' && G.i) $('gBack').click(); } };
+    $('guide').hidden = false; addEventListener('scroll', guidePlace, { passive: true }); addEventListener('resize', guidePlace); document.addEventListener('keydown', G.key);
+    guideShow(0);
+  }
+  $('gNext').onclick = () => { if (!G) return; if (G.i === GUIDE.length - 1) { SFX.fanfare(); guideEnd(); } else { SFX.tick(); guideShow(G.i + 1); } };
+  $('gBack').onclick = () => { if (G && G.i) { SFX.tick(); guideShow(G.i - 1); } };
+  $('gSkip').onclick = () => guideEnd();
+  $('guideAgain').onclick = () => { window.scrollTo(0, 0); guideStart(); };
+  // a new player sees the guide once, after the title screen and any popup have gone
+  function maybeGuide() {
+    try { if (localStorage.getItem(GUIDE_KEY)) return; } catch (e) { return; }
+    const t = setInterval(() => {
+      if (!S.data || $('app').hidden) return;
+      if (!$('title').hidden || document.querySelector('.modal:not([hidden])') || BUSY) return;
+      clearInterval(t); setTimeout(guideStart, 500);
+    }, 400);
+  }
   function sectionData() { if (S.tab === 'stats') renderStats(); if (S.tab === 'settings') renderPush(); if (S.tab === 'debts') loadDebts(); if (S.tab === 'tavern') { if (TT.mode === 'join' && TT.preview) renderTavern(); else loadTabs(); } }
   // the carousel stops at the ends instead of wrapping round
   const stepTab = d => { const j = TABS.indexOf(S.tab) + d; if (j >= 0 && j < TABS.length) goTab(TABS[j]); };
@@ -681,7 +891,7 @@
     try { localStorage.setItem('coin-hoard-last', id); } catch (e) { }
     await refresh();
     if (!S.data) return;
-    show('app'); window.scrollTo(0, 0); luteHint(); if (S.tab === 'settings' || S.tab === 'debts' || S.tab === 'tavern') sectionData();
+    show('app'); window.scrollTo(0, 0); luteHint(); maybeGuide(); if (S.tab === 'settings' || S.tab === 'debts' || S.tab === 'tavern') sectionData();
     pendingBill();
     S.unsub = S.store.subscribe(id, soon);
   }
@@ -715,7 +925,7 @@
       const goal = parseFloat($('cGoal').value); if (!(goal > 0)) throw new Error('Set a goal above zero.');
       const id = await S.store.createHoard({ species: S.species, pet_name: $('cPet').value.trim() || SP[S.species].nm, name: $('cName').value.trim() || 'Our hoard', goal, goal_name: $('cGoalName').value.trim().slice(0, 40), currency: $('cCur').value, display_name: $('cMe').value.trim() || 'You' });
       try { localStorage.setItem('coin-hoard-me', $('cMe').value.trim()); } catch (er) { }
-      S.hoards = await S.store.listHoards(); S.tab = 'ledger'; await open(id);
+      S.hoards = await S.store.listHoards(); S.unrolled = true; S.tab = 'ledger'; await open(id);
     });
   };
   $('joinF').onsubmit = e => {
@@ -725,10 +935,10 @@
       try { localStorage.setItem('coin-hoard-me', $('jMe').value.trim()); } catch (er) { }
       history.replaceState(null, '', location.pathname);
       S.store.notify(id, 'join');
-      S.hoards = await S.store.listHoards(); S.tab = 'party'; await open(id); toast('You joined the party!');
+      S.hoards = await S.store.listHoards(); S.unrolled = true; S.tab = 'party'; await open(id); toast('You joined the party!');
     });
   };
-  $('sampleBtn').onclick = () => busy($('sampleBtn'), async () => { const id = await S.store.sample($('cMe').value.trim()); S.hoards = await S.store.listHoards(); S.tab = 'party'; await open(id); });
+  $('sampleBtn').onclick = () => busy($('sampleBtn'), async () => { const id = await S.store.sample($('cMe').value.trim()); S.hoards = await S.store.listHoards(); S.unrolled = true; S.tab = 'party'; await open(id); });
 
   /* ---------- coin form ---------- */
   $('reasons').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; S.reason = S.reason === b.dataset.r ? '' : b.dataset.r; document.querySelectorAll('#reasons [data-r]').forEach(x => x.setAttribute('aria-pressed', x.dataset.r === S.reason)); };
@@ -860,7 +1070,7 @@
     if (e.target.id === 'signOut') S.store.signOut();
     if (e.target.id === 'install2') installNow();
   });
-  $('hoardSel').onchange = () => { const v = $('hoardSel').value; if (v === '__new') { showWelcome(); return; } if (v) { S.tab = 'ledger'; open(v); } };
+  $('hoardSel').onchange = () => { const v = $('hoardSel').value; if (v === '__new') { showWelcome(); return; } if (v) { S.unrolled = false; S.tab = 'ledger'; open(v); } };
 
   /* ---------- lute: music from your files, YouTube or Spotify ---------- */
   const M = { tracks: [], i: 0, kind: null, notesT: 0 };
@@ -1017,7 +1227,7 @@
 
   function setMusic(on) {
     if (S.music === on) return;
-    S.music = on; $('scene').classList.toggle('jam', on); $('disc').classList.toggle('spin', on);
+    S.music = on; $('scene').classList.toggle('jam', on); $('disc').classList.toggle('playing', on);
     clearInterval(M.notesT); $('notes').innerHTML = '';
     if (on) {
       M.notesT = setInterval(() => {
@@ -1279,7 +1489,7 @@
   function pendingBill() {
     let code = null; try { code = localStorage.getItem('hoardling-bill'); localStorage.removeItem('hoardling-bill'); } catch (e) { }
     if (!code) return;
-    TT.mode = 'join'; S.tab = 'tavern'; renderTabs(); tabPreview(code);
+    TT.mode = 'join'; S.unrolled = true; S.tab = 'tavern'; renderTabs(); tabPreview(code);
   }
 
   /* ---------- splash, loading and title screens ---------- */
@@ -1473,7 +1683,7 @@
       showWelcome(true); showTitle(); return;
     }
     if (q.get('view') === 'glance') document.body.classList.add('glance');
-    if (TABS.includes(q.get('tab'))) S.tab = q.get('tab');
+    if (TABS.includes(q.get('tab'))) { S.unrolled = true; S.tab = q.get('tab'); }
     let last = null; try { last = localStorage.getItem('coin-hoard-last'); } catch (e) { }
     const id = (S.hoards.find(h => h.id === q.get('hoard')) || S.hoards.find(h => h.id === last) || S.hoards[0] || {}).id;
     if (id) {

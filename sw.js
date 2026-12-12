@@ -1,6 +1,6 @@
 /* Offline cache for Hoardling. Bump VERSION when you change app files. */
-const VERSION = 'hoardling-v16';
-const SHELL = ['./', './index.html', './styles.css', './art3d/parts.js', './art.js', './store.js', './app.js', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const VERSION = 'hoardling-v17';
+const SHELL = ['./', './index.html', './styles.css', './art3d/parts.js', './art.js', './store.js', './app.js', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './art3d/scroll-closed.webp', './art3d/scroll-knob.webp', './art3d/scroll-body.webp', './art3d/scroll-bow.webp'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

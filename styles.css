@@ -612,3 +612,112 @@ html,body{overscroll-behavior-y:none}
 .t-form .t-msg.bad{color:#ffb4a2}
 .t-form .t-msg:empty{display:none}
 .t-form .no{justify-self:center;font-weight:400;color:#e9d3adb0;font-size:14px}
+
+/* 1.4: the scroll shelf. Every section is a rolled-up scroll on a wooden shelf; tap one and it unrolls
+   into the reading area below. All sections share one paper size; long content scrolls inside the paper. */
+:root{--sheet-h:clamp(420px,70dvh,680px);--rh:40px;--kw:calc(var(--rh) * .884);--rack-h:132px}
+.tabbar{display:none!important}
+/* the shelf */
+.rack{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin:18px 0 0;padding:0 6px}
+.slot{position:relative;display:grid;justify-items:center;align-content:end;gap:0;border:0;background:none;padding:10px 2px 0;cursor:pointer;color:var(--ink);font:inherit}
+.slot::after{content:"";position:absolute;left:-1px;right:-1px;bottom:0;height:16px;z-index:-1;background:linear-gradient(#b98450,#8a5a34 55%,#5a3b27);border-top:2px solid #3d2a1f;border-bottom:3px solid #3d2a1f;box-shadow:0 6px 10px #0004}
+.slot .sc{display:block;height:var(--rack-h,118px);transition:transform .25s}
+.slot img{height:100%;width:auto;display:block;filter:drop-shadow(0 6px 4px #0005)}
+.slot:hover .sc,.slot:focus-visible .sc{transform:translateY(-6px) rotate(-2deg)}
+.slot:focus-visible{outline:none}.slot:focus-visible .plq{outline:3px solid #f6c64e;outline-offset:2px}
+.slot.out .sc{visibility:hidden}
+.slot .plq{position:relative;z-index:1;margin:0 0 3px;transform:translateY(12px);display:flex;gap:4px;align-items:center;white-space:nowrap;padding:2px 8px 1px;border-radius:5px;
+  background:#f4e5c4 var(--parch);border:2px solid #3d2a1f;color:#3d2a1f;font:17px "Pirata One",serif;box-shadow:0 2px 4px #0004}
+.slot .plq span{font-size:13px}
+.slot.out .plq{background:#f6c64e}
+.rack{padding-bottom:14px}
+.rackhint{text-align:center;color:var(--mut);margin:34px 0 0;font:22px "Pirata One",serif;min-height:var(--sheet-h);padding-top:40px;border:2px dashed var(--line);border-radius:16px}
+/* the paper */
+.panel{background:none;box-shadow:none;padding:0;border-radius:0;height:var(--sheet-h);margin:30px 4px 22px;position:relative;isolation:isolate;color-scheme:light;color:var(--ink)}
+.panel::before,.panel::after{content:none}
+.panel.unroll{animation:none}
+.sheet{position:absolute;inset:0 calc(var(--kw) - 4px);border-radius:2px;background:var(--card) var(--parch);
+  box-shadow:var(--shadow),inset 0 14px 14px -14px #3d2a1f77,inset 0 -14px 14px -14px #3d2a1f77,inset 16px 0 20px -16px #7a523666,inset -16px 0 20px -16px #7a523666}
+.sheet-in{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:calc(var(--rh) / 2 + 8px) clamp(14px,3vw,28px) calc(var(--rh) / 2 + 12px);scrollbar-width:thin;scrollbar-color:#a8743f transparent}
+.sheet-in::-webkit-scrollbar{width:8px}.sheet-in::-webkit-scrollbar-thumb{background:#a8743f;border-radius:4px}
+.sheet-title{margin:0 0 14px;text-align:center;font:34px "Pirata One",serif;color:#5a3b27;letter-spacing:.02em}
+.sheet-title::after{content:"";display:block;width:min(220px,60%);height:10px;margin:2px auto 0;background:radial-gradient(circle,#8a5a34 2px,transparent 3px) center/14px 10px repeat-x,linear-gradient(#8a5a3466,#8a5a3466) center/100% 1.5px no-repeat}
+.sheet-in h2.dupe{display:none}
+.phead:has(> h2.dupe:only-child){display:none}
+/* the rollers: a paper roll with a turned wooden knob on each end (art3d/scroll-*.webp, rendered in Blender) */
+.rollx{position:absolute;display:flex;align-items:center;pointer-events:none;z-index:3}
+.rollx .k{flex:none;height:65%;aspect-ratio:152/112;background:url(art3d/scroll-knob.webp) center/100% 100% no-repeat}
+.rollx .k:first-child{transform:scaleX(-1)}
+.rollx .b{flex:1;height:100%;margin:0 -2px;background:url(art3d/scroll-body.webp) center/100% 100% no-repeat}
+.rollx .bow{position:absolute;left:50%;top:50%;height:130%;aspect-ratio:176/224;transform:translate(-50%,-50%);background:url(art3d/scroll-bow.webp) center/contain no-repeat}
+.rollx.rtop,.rollx.rbot{left:0;right:0;height:var(--rh)}
+.rollx.rtop{top:calc(var(--rh) / -2)}
+.rollx.rbot{top:calc(100% - var(--rh) / 2)}
+.rollx.flyer{position:fixed;z-index:60;transform-origin:50% 50%;filter:drop-shadow(0 10px 10px #0006)}
+.panel.moving .sheet{clip-path:inset(0 0 100% 0)}
+.panel.moving .rollx{visibility:hidden}
+.panel.unrolling .rollx{visibility:visible}
+.panel.gone .rollx{visibility:hidden}
+/* phones: two shelves of four, or one shelf that slides sideways */
+@media(max-width:640px){
+  :root{--rh:26px;--rack-h:96px}
+  .panel{margin:26px 2px 18px}
+  .sheet-title{font-size:29px}
+  .rack{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:26px}
+  .slot .plq{font-size:15px;padding:2px 6px 1px}
+}
+
+/* 1.4: the welcome guide */
+.guide{position:fixed;inset:0;z-index:90;color-scheme:light}
+.guide.out{animation:gOut .35s ease both}
+@keyframes gOut{to{opacity:0}}
+.g-hole{position:fixed;border-radius:18px;box-shadow:0 0 0 200vmax #120b06c4,0 0 0 3px #f6c64e,0 0 22px 6px #f6c64e88;pointer-events:none;
+  transition:left .45s cubic-bezier(.3,.7,.3,1),top .45s cubic-bezier(.3,.7,.3,1),width .45s cubic-bezier(.3,.7,.3,1),height .45s cubic-bezier(.3,.7,.3,1)}
+.g-card{position:fixed;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px 20px 16px;border-radius:14px;
+  background:#f6e8c8 var(--parch);color:#3d2a1f;border:2px solid #3d2a1f;box-shadow:0 14px 34px #000a,inset 0 0 0 4px #f6e8c8,inset 0 0 0 5px #a8834f;
+  animation:gIn .35s cubic-bezier(.2,.9,.3,1.2) both;transition:left .45s cubic-bezier(.3,.7,.3,1),top .45s cubic-bezier(.3,.7,.3,1)}
+@keyframes gIn{from{opacity:0;transform:translateY(10px) scale(.96)}}
+.g-card.centre{left:50%;top:50%;transform:translate(-50%,-50%);animation:none}
+.g-art{height:130px;margin:-4px auto 4px;display:grid;place-items:center}
+.g-art svg{height:100%;width:auto;filter:drop-shadow(0 6px 6px #0004)}
+.g-step{margin:0;color:#8a6a48;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.g-card h2{margin:2px 0 8px;font:30px "Pirata One",serif;color:#5a3b27}
+.g-body p{margin:0 0 8px;line-height:1.45}
+.g-body ul{margin:0 0 8px;padding-left:18px;line-height:1.45}.g-body li{margin:3px 0}
+.g-body b{color:#5a3b27}
+.g-foot{display:flex;align-items:center;gap:8px;margin-top:10px}
+.g-dots{display:flex;gap:5px;margin-right:auto}
+.g-dots i{width:9px;height:9px;border-radius:50%;background:#d9c19a;border:1.5px solid #8a6a48}
+.g-dots i.past{background:#c79a5d}.g-dots i.on{background:#c8402d;border-color:#7d1f17;transform:scale(1.25)}
+.g-skip{background:none;border:0;color:#8a6a48;text-decoration:underline;font:inherit;font-size:15px;cursor:pointer;padding:6px}
+.g-foot .ghost,.g-foot .cta{min-height:40px;padding:6px 14px;font-size:16px}
+@media(max-width:640px){.g-card{left:12px!important;right:12px;width:auto;padding:14px 16px 12px}.g-card.centre{left:12px!important;right:12px;transform:translateY(-50%)}
+  .g-art{height:96px}.g-card h2{font-size:26px}.g-body{font-size:15px}.g-dots i{width:7px;height:7px}}
+@media (prefers-reduced-motion:reduce){.g-hole,.g-card{transition:none}}
+
+/* 1.4: tavern lighting and a soft vignette */
+@media(max-width:900px){.scard{aspect-ratio:800/560!important}}
+.hero:not(:has(>.bard[hidden]))>.scard{aspect-ratio:800/560}
+#light .lg-warm{mix-blend-mode:screen;opacity:var(--a)}
+#light .lg-sun{mix-blend-mode:screen;opacity:var(--o,1)}
+#light .lg-tint{mix-blend-mode:soft-light}
+#light .flick{transform-box:fill-box;transform-origin:center;animation:flick var(--f) ease-in-out infinite alternate}
+@keyframes flick{0%{opacity:1;transform:scale(1)}30%{opacity:.82;transform:scale(.97)}55%{opacity:.97;transform:scale(1.02)}80%{opacity:.86;transform:scale(.99)}100%{opacity:1;transform:scale(1.01)}}
+#light .mote{animation:mote var(--d) ease-in-out infinite alternate;opacity:.7}
+@keyframes mote{to{transform:translate(var(--x),-18px);opacity:.15}}
+.scard::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;opacity:.85;transition:opacity .4s;
+  background:radial-gradient(ellipse 75% 70% at 50% 46%,transparent 55%,#120a05 140%)}
+.scard.night::after{opacity:1}
+@media (prefers-reduced-motion:reduce){#light .flick,#light .mote{animation:none}}
+
+/* 1.4: the bard's lyre replaces the spinning record */
+.disc.lyre{width:64px;height:86px;border-radius:0;box-shadow:none;position:relative;display:grid;place-items:center}
+.disc.lyre img{height:86px;width:47px;max-width:none;flex:none;display:block;filter:drop-shadow(0 4px 4px #0005);transform-origin:50% 90%}
+.disc.lyre.playing img{animation:lyresway 1.8s ease-in-out infinite}
+@keyframes lyresway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-2px)}}
+/* while it plays, a shimmer runs across the strings */
+.disc.lyre .strum{position:absolute;left:36%;right:36%;top:16%;bottom:24%;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:linear-gradient(90deg,transparent 42%,#fff3c8aa 50%,transparent 58%);background-size:300% 100%}
+.disc.lyre.playing .strum{opacity:1;animation:strum 1.2s linear infinite}
+@keyframes strum{from{background-position:120% 0}to{background-position:-120% 0}}
+.bhead{grid-template-columns:64px minmax(0,1fr) auto}

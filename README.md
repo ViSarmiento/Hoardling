@@ -2,7 +2,7 @@
 
 A savings jar you share with your party. Log the coins you drop into your real piggy bank, and a dragon, dire wolf or phoenix hatches from its egg and grows as the hoard fills up. Everyone in the hoard sees the same jar, ledger and creature live, along with how much each person added.
 
-**Version 1.3.3** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+**Version 1.4.0** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 You can open `index.html` right away: with no keys in `config.js` it runs in **demo mode**, which saves to that browser only and has invites switched off. To share it with friends, follow the four steps below. None of them need you to write any code.
 
@@ -21,7 +21,7 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 |---|---|
 | `index.html`, `styles.css`, `app.js` | The app itself |
 | `art.js` | Places the pictures in the scene, stacks the creature layers so they move, and draws the poster, sign and goal banner |
-| `art3d/` | Blender renders used in the app: each creature at all 5 stages as moving layers (body, head, tail, wings, crest, and open, happy and sleepy eyes), the eggs, nest, chest at 5 fill levels, the lute in its stand, and the tavern at day, dusk and night |
+| `art3d/` | Blender renders used in the app: each creature at all 5 stages as moving layers (body, head, tail, wings, crest, and open, happy and sleepy eyes), the eggs, nest, chest at 5 fill levels, the lute in its stand, the bard's lyre, the paper scroll pieces (a rolled scroll, its knob, a slice of roll and the ribbon bow), and the tavern at day, dusk and night |
 | `art3d/parts.js` | Where each creature layer sits and the point it turns around (tail base, shoulders, neck) |
 | `store.js` | Saving and loading, either Supabase or demo mode |
 | `config.js` | **Your Supabase keys go here** |
@@ -36,7 +36,7 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 | `supabase/functions/notify/` | Edge function that sends push notifications |
 | `manifest.webmanifest`, `sw.js`, `icons/` | What makes it installable and load offline. Icons and store screenshots are rendered from the 3D scene |
 | `icons/promo-1920x1080.png` | Promo banner for the Play Store "feature graphic" or social posts |
-| `blender/hoardling.blend` | The 3D models (wolf, dragon, phoenix, chest, eggs, nest, lute, tavern). Text blocks inside it re-render the art: `asset_render.py` (eggs, nest, chest, lute, rooms), `part_render.py` (creature layers) and `room_palette.py` (day, dusk and night colours) |
+| `blender/hoardling.blend` | The 3D models (wolf, dragon, phoenix, chest, eggs, nest, lute, lyre, scroll, tavern). Text blocks inside it re-render the art: `asset_render.py` (eggs, nest, chest, lute, rooms), `part_render.py` (creature layers), `room_palette.py` (day, dusk and night colours), `tavern_v14.py` (plank platform, bar counter, shadows), `textures_v14.py` (wood, plaster, stone and cobblestone textures, lamps off by day) and `lyre_v14.py` (the lyre) |
 | `CHANGELOG.md` | What changed in each version |
 | `vercel.json`, `.well-known/` | Hosting settings |
 
@@ -119,20 +119,22 @@ Added in 1.1.0 unless noted. The 1.2 and 1.3 look is described under **Look and 
 - **Themes:** match the time of day (night from 7 pm), match your device, light or night.
 - **Sound effects:** a coin clink, an egg crack, a chirp, munching and a fanfare, all made in the browser. They can be switched off in Settings.
 
-**Look and feel (1.2.0 and 1.3.0)**
+**Look and feel (1.2.0 to 1.4.0)**
 - **Start-up:** a short splash screen, a loading screen with a progress bar and tips, then a title screen with your pet. Tap to enter. The title shows once each time you open the app, and shortcuts, invites and notifications skip it. To see it again, tap the Hoardling name in the top corner or use Settings → App → Back to the title screen.
 - **3D art:** everything in the room is rendered in Blender. The pets are stacked layers, so they still move: tails wag, wings flap, heads tilt and eyes blink and follow you.
-- **The tavern:** warm candlelight, a chandelier, a big leaded window with hills, a village and a castle outside, bottle shelves, barrels and a balcony.
+- **The tavern:** a big leaded window with hills, a village and a castle outside, bottle shelves, barrels, a balcony, a bar counter with a mug of ale, and a cobblestone floor. Your beast, the chest and the lute stand on a low plank platform. Walls, wood and stone are textured.
+- **Lighting follows the clock:** by day the lamps are off and sunlight slants through the window onto the platform, with dust in the beams; at dusk the light turns orange and the lanterns come on; at night the room is lit by the flickering chandelier and lanterns. A soft vignette frames the scene, a bit stronger at night.
 - **Medieval style:** one font (Pirata One) everywhere, parchment panels, wooden buttons, a leather tab strip and ink-and-wax charts.
-- **On phones:** arrows on each side of the section title, or a swipe, move between sections. They stop at the first and last section. Only the open section is sharp; the others are blurred. Each section unrolls like a scroll. Pulling down doesn't reload the app.
+- **The scroll shelf:** every section is a rolled-up paper scroll on a wooden shelf under the tavern, with its name on a plaque. Tap one and its bow comes undone, it lifts off the shelf, twists flat and unrolls into the reading area with the section's name written at the top. Tap another and the open one rolls back onto the shelf first; tap the empty spot to roll it back up. Every section is the same size, and anything longer scrolls inside the paper. Computers show one long shelf; phones show two shelves of four. Pulling down doesn't reload the app.
+- **Welcome guide:** the first time someone opens a jar, a short tour in a parchment window walks them through it, lighting up each part as it goes: the beast, feeding and playing, adding coins, the scroll shelf, Debts and Tavern tab, Bestiary and Settings. It shows once per phone or browser; Settings → App → Show the guide again replays it.
 
 ## How the app works
 
 - **Growth** is based on the total ever added, compared with the goal. The egg hatches at 5% of the goal, then passes four more stages until the legendary form at 100%. Taking coins out lowers the balance, but the creature never shrinks.
-- **Hatching:** when the egg hatches, the chest slides to the middle of the table and the creature takes its spot beside it.
+- **Hatching:** when the egg hatches, the chest slides to the middle of the platform and the creature takes its spot beside it.
 - **The beasts:** a silver-grey dire wolf, a lilac dragon with pink wings and a fiery phoenix.
 - **Behaviours:** the creature blinks, follows your cursor or finger with its eyes, tilts its head (the phoenix sways its crest) and wags its tail. Dragon and phoenix wings flap. Tap it to pet it: it squints happily, blushes and says something in a speech bubble. Pet it too much and it reacts. When nobody has fed the hoard for over a week, it falls asleep.
-- **The lute:** tap the lute in its stand on the counter to open Bard's corner, a player card right under the room with no popups. It has a spinning record, now-playing info, play, skip and a numbered "side a" tracklist for songs from your device (never uploaded). YouTube and Spotify links play inside the same card. Closing the card keeps your own songs playing; closing it during YouTube or Spotify stops them, since those players can't run hidden. Spotify plays full songs only if you're logged in to Spotify in that browser; otherwise it plays 30-second previews.
+- **The lute:** tap the lute in its stand to open Bard's corner, a player card right under the room with no popups. It has a carved bard's lyre that sways while music plays, now-playing info, play, skip and a numbered "side a" tracklist for songs from your device (never uploaded). YouTube and Spotify links play inside the same card. Closing the card keeps your own songs playing; closing it during YouTube or Spotify stops them, since those players can't run hidden. Spotify plays full songs only if you're logged in to Spotify in that browser; otherwise it plays 30-second previews.
 - **Tavern music:** an original background tune (`audio/tavern.mp3`, made for this app, free to use) starts after your first tap, as browsers require, and loops without a gap. Turn it on or off with the music button in the header or in Bard's corner. It fades out while your own music plays.
 - **Mood** depends on how recently anyone fed the hoard, and drops after a few quiet days.
 - **Party tab:** shows each member's share of all coins added, plus the invite code and an invite link. The owner can remove members or make a new code; their past coins stay in the ledger. Anyone can leave, and only the owner can delete the hoard.
@@ -161,4 +163,4 @@ If you ever move to a different Supabase project, change the project address in 
 ## Good to know
 
 - Free Supabase projects can be paused after a period of no activity. If the app says it can't reach the hoard, open your Supabase dashboard and restore the project.
-- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v16` to `hoardling-v17`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.
+- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v17` to `hoardling-v18`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.
