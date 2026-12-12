@@ -15,15 +15,31 @@
   function SupaStore() {
     if (!window.supabase) throw new Error('The Supabase library did not load. Check your internet connection.');
     const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-    const ok = r => { if (r.error) throw new Error(r.error.message || 'Something went wrong'); return r.data; };
+    const ok = r => { if (r.error) { const e = new Error(r.error.message || 'Something went wrong'); e.code = r.error.code || ''; throw e; } return r.data; };
+    // a change sent twice (on a bad connection) comes back as "already there": that's a success
+    const dup = e => e && (e.code === '23505' || /duplicate key/i.test(e.message));
+    // before supabase/v6-offline.sql the phone may not choose ids or times; then send without them
+    const legacyCols = e => e && (e.code === '42501' || /permission denied/i.test(e.message));
+    let legacy = false;
+    // the saved sign-in, read straight from this phone's storage (used when starting with no internet)
+    const savedSession = () => {
+      try {
+        const k = 'sb-' + new URL(CFG.supabaseUrl).hostname.split('.')[0] + '-auth-token', v = JSON.parse(localStorage.getItem(k) || 'null');
+        return v && v.user ? (v.currentSession || v) : null;
+      } catch (e) { return null; }
+    };
     // a wrong code comes back as null (so the database can count wrong tries); turn that into a friendly error
     const found = (v, msg) => { if (v == null) throw new Error(msg); return v; };
     const back = () => location.origin + location.pathname;
     return {
       mode: 'online', uid: null, user: null,
       async init() {
-        let { data: { session } } = await sb.auth.getSession();
-        if (!session) session = ok(await sb.auth.signInAnonymously()).session;
+        let session = null;
+        try { session = (await sb.auth.getSession()).data.session; } catch (e) { }
+        if (!session) {
+          // with no internet, carry on as the player saved on this phone; the sign-in is refreshed once back online
+          try { session = ok(await sb.auth.signInAnonymously()).session; } catch (e) { session = savedSession(); if (!session) throw e; }
+        }
         this.user = session.user; this.uid = session.user.id;
         sb.auth.onAuthStateChange((_e, s) => { if (s && s.user.id !== this.uid) location.reload(); });
         return this.uid;
@@ -50,9 +66,17 @@
         // comments and reactions arrive with the database update; before it, carry on without them
         return { hoard: numH(hoard), members: ok(m), entries: ok(e).map(num), comments: c.error ? [] : c.data, reactions: r.error ? [] : r.data };
       },
-      async addEntry(id, amount, note, tag) {
+      // o.id and o.at: the id and time chosen on the phone (an entry made offline keeps when it was made)
+      async addEntry(id, amount, note, tag, o = {}) {
         const row = { hoard_id: id, amount, note }; if (tag) row.tag = tag;
-        return num(ok(await sb.from('entries').insert(row).select(ENTRY).single()));
+        if (!legacy && o.id) row.id = o.id;
+        if (!legacy && o.at) row.created_at = o.at;
+        try { return num(ok(await sb.from('entries').insert(row).select(ENTRY).single())); }
+        catch (e) {
+          if (dup(e)) return num({ id: o.id, user_id: this.uid, amount, note, tag: tag || '', created_at: o.at });
+          if (!legacy && (o.id || o.at) && legacyCols(e)) { legacy = true; return this.addEntry(id, amount, note, tag); }
+          throw e;
+        }
       },
       async deleteEntry(eid) { ok(await sb.from('entries').delete().eq('id', eid)); },
       async updateHoard(id, patch) { ok(await sb.from('hoards').update(patch).eq('id', id)); },
@@ -61,10 +85,18 @@
       async deleteHoard(id) { ok(await sb.from('hoards').delete().eq('id', id)); },
       async newCode(id) { return ok(await sb.rpc('new_code_for', { h: id })); },
       async care(id, kind) { return ok(await sb.rpc('care_for', { h: id, kind })); },
-      async addComment(id, entryId, body) { return ok(await sb.from('comments').insert({ hoard_id: id, entry_id: entryId, body }).select('id,entry_id,user_id,body,created_at').single()); },
+      async addComment(id, entryId, body, o = {}) {
+        const row = { hoard_id: id, entry_id: entryId, body }; if (!legacy && o.id) row.id = o.id;
+        try { return ok(await sb.from('comments').insert(row).select('id,entry_id,user_id,body,created_at').single()); }
+        catch (e) {
+          if (dup(e)) return { id: o.id, entry_id: entryId, user_id: this.uid, body, created_at: new Date().toISOString() };
+          if (!legacy && o.id && legacyCols(e)) { legacy = true; return this.addComment(id, entryId, body); }
+          throw e;
+        }
+      },
       async deleteComment(cid) { ok(await sb.from('comments').delete().eq('id', cid)); },
       async react(id, entryId, emoji, on) {
-        if (on) ok(await sb.from('reactions').insert({ hoard_id: id, entry_id: entryId, emoji }));
+        if (on) { try { ok(await sb.from('reactions').insert({ hoard_id: id, entry_id: entryId, emoji })); } catch (e) { if (!dup(e)) throw e; } }
         else ok(await sb.from('reactions').delete().eq('entry_id', entryId).eq('user_id', this.uid).eq('emoji', emoji));
       },
       // tells the party's other devices; never blocks or fails the action itself
@@ -100,12 +132,15 @@
         if (r.error) { if (/does not exist|schema cache/i.test(r.error.message)) throw new Error(NEEDS_V3); ok(r); }
         return r.data.map(shapeDebt);
       },
-      async addDebt(o) { return ok(await sb.from('debts').insert({ name: o.name, note: o.note || '', currency: o.currency }).select('id').single()).id; },
+      async addDebt(o) {
+        const row = { name: o.name, note: o.note || '', currency: o.currency }; if (o.id) row.id = o.id;
+        try { return ok(await sb.from('debts').insert(row).select('id').single()).id; } catch (e) { if (dup(e)) return o.id; throw e; }
+      },
       async updateDebt(id, patch) { ok(await sb.from('debts').update(patch).eq('id', id)); },
       async deleteDebt(id) { ok(await sb.from('debts').delete().eq('id', id)); },
-      async addDebtEntry(debtId, kind, amount, note, when) {
-        const row = { debt_id: debtId, kind, amount, note: note || '' }; if (when) row.created_at = when;
-        ok(await sb.from('debt_entries').insert(row));
+      async addDebtEntry(debtId, kind, amount, note, when, o = {}) {
+        const row = { debt_id: debtId, kind, amount, note: note || '' }; if (when) row.created_at = when; if (o.id) row.id = o.id;
+        try { ok(await sb.from('debt_entries').insert(row)); } catch (e) { if (!dup(e)) throw e; }
       },
       async deleteDebtEntry(id) { ok(await sb.from('debt_entries').delete().eq('id', id)); },
       /* ----- tavern tabs (shared bills) ----- */
@@ -135,6 +170,8 @@
         ch.subscribe();
         return () => sb.removeChannel(ch);
       },
+      // make sure the sign-in is fresh before sending queued changes
+      async wake() { const { data } = await sb.auth.getSession(); if (!data.session) await sb.auth.refreshSession(); },
       isGuest() { return !!(this.user && this.user.is_anonymous); },
       email() { return (this.user && this.user.email) || ''; },
       async linkEmail(email) { ok(await sb.auth.updateUser({ email }, { emailRedirectTo: back() })); },
@@ -265,5 +302,224 @@
     };
   }
 
-  window.makeStore = () => (online ? SupaStore() : LocalStore());
+  /* ---------- offline: a copy of your data on this phone, and a queue of changes made without internet ----------
+     Reads come from Supabase when it can be reached, and are saved on the phone each time; with no connection the
+     saved copy is shown instead. Coins in and out, comments, reactions, feeding and playing, and debt book changes
+     made offline wait in a queue (the "outbox") and are sent, in order, as soon as the connection is back.
+     Everything else (new jars, invites, settings) needs a connection and says so. */
+  function KV(name) {   // a tiny key-value store in IndexedDB, with memory as a fallback
+    const mem = new Map();
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((ok, no) => {
+      if (typeof indexedDB === 'undefined') return no(new Error('no IndexedDB'));
+      const r = indexedDB.open(name, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    }).catch(() => null));
+    const run = async (mode, fn) => {
+      const db = await open(); if (!db) throw new Error('no IndexedDB');
+      return new Promise((ok, no) => { const t = db.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => ok(q.result); t.onerror = () => no(t.error); });
+    };
+    return {
+      async get(k) { try { const v = await run('readonly', st => st.get(k)); return v === undefined ? (mem.has(k) ? mem.get(k) : null) : v; } catch (e) { return mem.has(k) ? mem.get(k) : null; } },
+      async set(k, v) { mem.set(k, v); try { await run('readwrite', st => st.put(v, k)); } catch (e) { } },
+      async del(k) { mem.delete(k); try { await run('readwrite', st => st.delete(k)); } catch (e) { } }
+    };
+  }
+  const OFFLINE = 'You’re offline. This needs an internet connection; try again when you’re back online.';
+  const isNet = e => typeof navigator !== 'undefined' && navigator.onLine === false
+    || /failed to fetch|fetch failed|networkerror|network request failed|load failed|err_internet|err_network|internet connection appears|timed? ?out|aborted/i.test(String(e && (e.message || e)));
+  const isAuth = e => /jwt|refresh token|invalid claim|not authenticated|401/i.test(String(e && (e.message || e)));
+  const copy = v => JSON.parse(JSON.stringify(v));
+
+  function OfflineStore(base) {
+    const kv = KV('hoardling'), st = Object.create(base), subs = new Set();
+    let uid = null, outbox = [], syncing = false, netDown = false, waitUntil = 0, timer = 0;
+    const key = k => uid + ':' + k;
+    const persist = () => kv.set(key('outbox'), outbox);
+    const status = () => ({ online: navigator.onLine !== false && !netDown, pending: outbox.length, syncing });
+    const emit = ev => subs.forEach(f => { try { f(status(), ev || {}); } catch (e) { } });
+    const up = () => { if (netDown) { netDown = false; emit(); flush(); } };
+    const down = () => { if (!netDown) { netDown = true; emit(); } };
+
+    // ----- how each queued change is sent -----
+    const RUN = {
+      addEntry: a => base.addEntry(a.h, a.amount, a.note, a.tag, { id: a.id, at: a.at }),
+      deleteEntry: a => base.deleteEntry(a.id),
+      addComment: a => base.addComment(a.h, a.entry, a.body, { id: a.id }),
+      deleteComment: a => base.deleteComment(a.id),
+      react: a => base.react(a.h, a.entry, a.emoji, a.on),
+      care: a => base.care(a.h, a.kind),
+      addDebt: a => base.addDebt({ id: a.id, name: a.name, note: a.note, currency: a.currency }),
+      addDebtEntry: a => base.addDebtEntry(a.debt, a.kind, a.amount, a.note, a.when, { id: a.id }),
+      deleteDebtEntry: a => base.deleteDebtEntry(a.id),
+      deleteDebt: a => base.deleteDebt(a.id)
+    };
+    // the changes that belong to an entry (or a debt) that never made it, or was taken back before it was sent
+    const deps = (id, it) => it.a.entry === id || it.a.debt === id || (it.a.id === id && it.op !== 'addEntry' && it.op !== 'addDebt');
+    function remap(from, to) { outbox.forEach(it => { ['id', 'entry', 'debt'].forEach(k => { if (it.a[k] === from) it.a[k] = to; }); }); }
+
+    async function enqueue(op, a) {
+      outbox.push({ k: uuid(), op, a, at: new Date().toISOString(), made: Date.now() });
+      await persist(); emit(); kick();
+    }
+    // send now if the queue is empty and there's a connection; otherwise (or if the connection drops) queue it
+    async function send(op, a) {
+      if (!outbox.length && navigator.onLine !== false && !netDown) {
+        try { const r = await RUN[op](a); up(); return r; }
+        catch (e) { if (!isNet(e)) throw e; down(); }
+      }
+      await enqueue(op, a);
+      return null;
+    }
+    function kick(ms = 0) { clearTimeout(timer); timer = setTimeout(flush, ms); }
+    async function flush() {
+      if (syncing || !outbox.length || navigator.onLine === false || Date.now() < waitUntil) return;
+      syncing = true; emit();
+      let synced = 0; const rejected = [];
+      try {
+        try { await base.wake(); } catch (e) { if (isNet(e)) { down(); return; } }
+        while (outbox.length) {
+          const it = outbox[0];
+          try {
+            const r = await RUN[it.op](it.a);
+            let ref = it.a.id;
+            if (it.op === 'addEntry' && r && r.id && r.id !== it.a.id) { remap(it.a.id, r.id); ref = r.id; }   // before the v6 update the server picks the id
+            outbox.shift(); synced++; await persist(); up();
+            (it.notify || []).forEach(n => { try { base.notify(n[0], n[1], n[2] === it.a.id ? ref : n[2], n[3]); } catch (e) { } });
+          } catch (e) {
+            if (isNet(e)) { down(); break; }
+            if (isAuth(e)) { try { await base.wake(); } catch (x) { } kick(15000); break; }       // keep it; try again shortly
+            if (/slow down/i.test(e.message)) { waitUntil = Date.now() + 61000; kick(62000); break; }
+            // the server said no (for example, not enough coins in the jar any more): drop it, and what hung on it
+            outbox.shift();
+            if (it.op === 'addEntry' || it.op === 'addDebt') outbox = outbox.filter(x => !deps(it.a.id, x));
+            await persist();
+            if (it.op !== 'care') rejected.push({ op: it.op, a: it.a, msg: e.message });
+          }
+        }
+      } finally {
+        syncing = false;
+        emit(synced || rejected.length ? { synced, rejected } : null);
+      }
+    }
+
+    // ----- what the queue changes in the saved copy -----
+    function overlayLoad(d, hid) {
+      d = copy(d);
+      outbox.forEach(it => {
+        const a = it.a; if (a.h && a.h !== hid) return;
+        if (it.op === 'addEntry' && !d.entries.some(e => e.id === a.id)) d.entries.push({ id: a.id, user_id: uid, amount: a.amount, note: a.note, tag: a.tag || '', created_at: a.at, pending: true });
+        if (it.op === 'deleteEntry') { d.entries = d.entries.filter(e => e.id !== a.id); }
+        if (it.op === 'addComment' && !d.comments.some(c => c.id === a.id)) d.comments.push({ id: a.id, entry_id: a.entry, user_id: uid, body: a.body, created_at: it.at, pending: true });
+        if (it.op === 'deleteComment') d.comments = d.comments.filter(c => c.id !== a.id);
+        if (it.op === 'react') {
+          d.reactions = d.reactions.filter(r => !(r.entry_id === a.entry && r.user_id === uid && r.emoji === a.emoji));
+          if (a.on) d.reactions.push({ entry_id: a.entry, user_id: uid, emoji: a.emoji });
+        }
+        if (it.op === 'care') { if (a.kind === 'feed') { d.hoard.fed_at = it.at; d.hoard.fed_by = uid; } else { d.hoard.played_at = it.at; d.hoard.played_by = uid; } }
+      });
+      d.entries.sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
+      return d;
+    }
+    function overlayDebts(list) {
+      list = copy(list);
+      outbox.forEach(it => {
+        const a = it.a;
+        if (it.op === 'addDebt' && !list.some(d => d.id === a.id)) list.push({ id: a.id, owner: uid, name: a.name, note: a.note || '', currency: a.currency, created_at: it.at, entries: [], pending: true });
+        if (it.op === 'addDebtEntry') { const d = list.find(x => x.id === a.debt); if (d && !d.entries.some(e => e.id === a.id)) d.entries.push({ id: a.id, debt_id: a.debt, kind: a.kind, amount: a.amount, note: a.note || '', created_at: a.when || it.at, pending: true }); }
+        if (it.op === 'deleteDebtEntry') list.forEach(d => { d.entries = d.entries.filter(e => e.id !== a.id); });
+        if (it.op === 'deleteDebt') list = list.filter(d => d.id !== a.id);
+      });
+      list.forEach(d => d.entries.sort((x, y) => String(x.created_at).localeCompare(String(y.created_at))));
+      return list;
+    }
+    // read from Supabase and save a copy; with no connection, use the copy
+    async function cached(name, fetcher, missing) {
+      try { const v = await fetcher(); await kv.set(key('c:' + name), v); up(); return v; }
+      catch (e) {
+        if (!isNet(e)) throw e;
+        down();
+        const v = await kv.get(key('c:' + name));
+        if (v === null || v === undefined) throw new Error(missing || OFFLINE);
+        return v;
+      }
+    }
+    // if a change taken back is still in the queue, just remove it from the queue
+    async function unqueue(op, id) {
+      const i = outbox.findIndex(it => it.op === op && it.a.id === id);
+      if (i < 0) return false;
+      outbox.splice(i, 1); outbox = outbox.filter(x => !deps(id, x)); await persist(); emit(); return true;
+    }
+
+    // everything else asks Supabase directly, and says plainly when there's no connection
+    Object.keys(base).forEach(k => {
+      const f = base[k];
+      if (typeof f !== 'function' || f.constructor.name !== 'AsyncFunction') return;
+      st[k] = async (...a) => { try { const r = await f.apply(base, a); up(); return r; } catch (e) { if (isNet(e)) { down(); throw new Error(OFFLINE); } throw e; } };
+    });
+    Object.assign(st, {
+      async init() {
+        uid = await base.init();
+        outbox = (await kv.get(key('outbox'))) || [];
+        addEventListener('online', () => { netDown = false; emit(); kick(400); });
+        addEventListener('offline', () => emit());
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(300); });
+        setInterval(() => { if (outbox.length) flush(); }, 20000);
+        kick(800);
+        // save the debt book and tavern tabs in the background too, so those pages open offline later
+        setTimeout(() => { if (status().online) { st.listDebts().catch(() => { }); st.listTabs().catch(() => { }); } }, 2500);
+        return uid;
+      },
+      listHoards: () => cached('hoards', () => base.listHoards()),
+      async load(id) {
+        const d = await cached('load:' + id, () => base.load(id), 'You’re offline, and this jar hasn’t been opened on this phone yet. Open it once with internet and it will work offline after that.');
+        return d ? overlayLoad(d, id) : d;
+      },
+      listDebts: async () => overlayDebts(await cached('debts', () => base.listDebts(), 'You’re offline, and the debt book hasn’t been opened on this phone yet. Open it once with internet and it will work offline after that.')),
+      listTabs: () => cached('tabs', () => base.listTabs(), 'You’re offline, and your tavern tabs haven’t been loaded on this phone yet. Open them once with internet and they will work offline after that.'),
+      async addEntry(h, amount, note, tag) {
+        const a = { h, amount, note: note || '', tag: tag || '', id: uuid(), at: new Date().toISOString() };
+        const r = await send('addEntry', a);
+        return r || num({ id: a.id, user_id: uid, amount, note: a.note, tag: a.tag, created_at: a.at, pending: true });
+      },
+      async deleteEntry(id) { if (await unqueue('addEntry', id)) return; await send('deleteEntry', { id }); },
+      async addComment(h, entry, body) {
+        const a = { h, entry, body, id: uuid() };
+        return (await send('addComment', a)) || { id: a.id, entry_id: entry, user_id: uid, body, created_at: new Date().toISOString(), pending: true };
+      },
+      async deleteComment(id) { if (await unqueue('addComment', id)) return; await send('deleteComment', { id }); },
+      async react(h, entry, emoji, on) {
+        // taking back a reaction that hasn't been sent yet just cancels it
+        const i = outbox.findIndex(it => it.op === 'react' && it.a.entry === entry && it.a.emoji === emoji);
+        if (i >= 0 && outbox[i].a.on !== on) { outbox.splice(i, 1); await persist(); emit(); return; }
+        await send('react', { h, entry, emoji, on });
+      },
+      async care(h, kind) {
+        // the phone checks the timers too, so feeding twice offline is caught straight away
+        const d = await kv.get(key('c:load:' + h)), last = d ? overlayLoad(d, h).hoard[kind === 'feed' ? 'fed_at' : 'played_at'] : null;
+        if (last && Date.now() - Date.parse(last) < (kind === 'feed' ? 4 : 2) * 3600e3) throw new Error(kind === 'feed' ? 'Already full! Try again in a little while.' : 'Too tired to play again just yet.');
+        const r = await send('care', { h, kind });
+        return r || new Date().toISOString();
+      },
+      async addDebt(o) { const a = { id: uuid(), name: o.name, note: o.note || '', currency: o.currency }; await send('addDebt', a); return a.id; },
+      async addDebtEntry(debt, kind, amount, note, when) { await send('addDebtEntry', { id: uuid(), debt, kind, amount, note: note || '', when: when || null }); },
+      async deleteDebtEntry(id) { if (await unqueue('addDebtEntry', id)) return; await send('deleteDebtEntry', { id }); },
+      async deleteDebt(id) { if (await unqueue('addDebt', id)) return; await send('deleteDebt', { id }); },
+      // a push to the party about a change that's still queued goes out once the change is sent
+      notify(hoard, type, ref, extra) {
+        const last = outbox[outbox.length - 1];
+        if (last && Date.now() - last.made < 3000) { (last.notify = last.notify || []).push([hoard, type, ref, extra]); persist(); return; }
+        if (status().online) base.notify(hoard, type, ref, extra);
+      },
+      async signOut() {
+        if (outbox.length) throw new Error(`${outbox.length} change${outbox.length === 1 ? ' hasn’t' : 's haven’t'} reached the server yet. Connect to the internet first, so ${outbox.length === 1 ? 'it isn’t' : 'they aren’t'} lost.`);
+        return base.signOut();
+      },
+      status, onStatus(f) { subs.add(f); return () => subs.delete(f); }, sync: () => flush()
+    });
+    return st;
+  }
+
+  window.makeStore = () => (online ? OfflineStore(SupaStore()) : LocalStore());
 })();

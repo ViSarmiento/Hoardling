@@ -25,6 +25,7 @@
 <header class="top">
   <button class="brand" id="brandBtn" type="button" title="Title screen"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="17" rx="13" ry="12" fill="#f2c14e" stroke="#3d2a1f" stroke-width="2.5"/><ellipse cx="16" cy="17" rx="8" ry="7" fill="none" stroke="#c9922a" stroke-width="2"/></svg><span>Hoardling</span></button>
   <div class="tools">
+    <button class="netchip" id="netChip" type="button" hidden></button>
     <button class="ghost" id="installBtn" hidden>Install app</button>
     <button class="iconbtn" id="bgmBtn" type="button" aria-pressed="true" aria-label="Tavern music" title="Tavern music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5a2.5 2.5 0 1 1-2.5-2.5c.4 0 .9.1 1.2.3V5.5l11-2.3v11.8a2.5 2.5 0 1 1-2.5-2.5c.4 0 .9.1 1.2.3V7.3L9.7 8.9z"/><path class="slash" d="M3 3l18 18" stroke-width="2.4" stroke-linecap="round"/></svg></button>
     <label class="sel" id="hoardPick" hidden><span class="sr">Your hoards</span><select id="hoardSel"></select></label>
@@ -53,7 +54,7 @@
     <div class="t-acctbox" id="tAcct"></div>
     <p class="t-hint" id="tHint">or tap anywhere</p>
   </div>
-  <p class="t-ver">Version 1.4.0</p>
+  <p class="t-ver">Version 1.5.0</p>
 </section>
 
 <section id="welcome" class="welcome" hidden>
@@ -106,7 +107,7 @@
     <section class="bard" id="bard" hidden aria-labelledby="npTitle">
       <div class="bhead">
         <div class="disc lyre" id="disc" aria-hidden="true"><img src="art3d/lyre.webp" alt=""><span class="strum"></span></div>
-        <div class="binfo"><p class="lbl" id="npLabel">Bard’s corner</p><h2 id="npTitle">Pick a tune</h2><p class="small" id="npSub">Your songs, a YouTube link or a Spotify link</p></div>
+        <div class="binfo"><p class="lbl" id="npLabel">Bard’s corner</p><h2 id="npTitle">Pick a tune</h2><p class="small" id="npSub">Let the bard play, or pick your own songs</p></div>
         <button class="x" id="bHide" type="button" aria-label="Close Bard’s corner">×</button>
       </div>
       <div class="bctl" id="npLocal" hidden>
@@ -115,14 +116,21 @@
       </div>
       <div class="embed" id="dEmbed"></div>
       <div class="brow"><label class="switch"><input type="checkbox" id="bgmSwitch" checked><span>Tavern music when nothing else plays</span></label><button class="ghost danger" id="npStop" type="button" hidden>Stop</button></div>
-      <div class="pills" role="tablist" aria-label="Music source"><button role="tab" type="button" data-src="files" aria-selected="true">Your songs</button><button role="tab" type="button" data-src="youtube" aria-selected="false">YouTube</button><button role="tab" type="button" data-src="spotify" aria-selected="false">Spotify</button></div>
-      <div class="msrc" id="src-files">
+      <div class="pills" role="tablist" aria-label="Music source"><button role="tab" type="button" data-src="bard" aria-selected="true">The bard</button><button role="tab" type="button" data-src="files" aria-selected="false">Your songs</button><button role="tab" type="button" data-src="youtube" aria-selected="false">YouTube</button><button role="tab" type="button" data-src="spotify" aria-selected="false">Spotify</button></div>
+      <div class="msrc" id="src-bard">
+        <div class="band-top"><button class="btn band-go" id="bdPlay" type="button">Let the bard play</button>
+          <div class="band-moods" id="bdMood" role="group" aria-label="Mood"><button type="button" data-mood="auto" aria-pressed="true">By the hour</button><button type="button" data-mood="lively" aria-pressed="false">Lively</button><button type="button" data-mood="gentle" aria-pressed="false">Gentle</button><button type="button" data-mood="night" aria-pressed="false">Night</button></div></div>
+        <p class="lbl">The band</p>
+        <div class="band-inst" id="bdInst" role="group" aria-label="Instruments"></div>
+        <p class="small">The bard makes up new tunes as he plays, so you never hear the same one twice. Nothing is downloaded, so he plays offline too. <span id="bdHour"></span></p>
+      </div>
+      <div class="msrc" id="src-files" hidden>
         <div class="sidea"><span>side a</span><label class="btn filebtn">Choose songs<input type="file" id="mFiles" accept="audio/*" multiple></label></div>
         <ol class="tracks" id="mList"></ol>
         <p class="small">Songs from your phone or computer play right here and are never uploaded.</p>
       </div>
       <form class="msrc" id="src-youtube" hidden><div class="inline"><input class="in" id="mYt" type="url" inputmode="url" placeholder="Paste a YouTube video or playlist link" required aria-label="YouTube link"><button class="btn">Play</button></div><p class="small">The video plays inside this card.</p></form>
-      <form class="msrc" id="src-spotify" hidden><div class="inline"><input class="in" id="mSp" type="url" inputmode="url" placeholder="Paste a Spotify song, album or playlist link" required aria-label="Spotify link"><button class="btn">Load</button></div><p class="small">Full songs when you’re logged in to Spotify, 30-second previews when you’re not. Press play in the player above.</p></form>
+      <form class="msrc" id="src-spotify" hidden><div class="inline"><input class="in" id="mSp" type="url" inputmode="url" placeholder="Paste a Spotify song, album or playlist link" required aria-label="Spotify link"><button class="btn">Load</button></div><p class="small">On a computer, full songs play when you’re logged in to Spotify in this browser. On phones, Spotify only allows 30-second previews inside other apps. Press play in the player above.</p></form>
       <p class="err" id="mErr" role="alert"></p>
     </section>
     <form class="side" id="coinF">
@@ -309,6 +317,7 @@
 <script src="art3d/parts.js"></script>
 <script src="art.js"></script>
 <script src="store.js"></script>
+<script src="bard.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

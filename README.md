@@ -2,14 +2,14 @@
 
 A savings jar you share with your party. Log the coins you drop into your real piggy bank, and a dragon, dire wolf or phoenix hatches from its egg and grows as the hoard fills up. Everyone in the hoard sees the same jar, ledger and creature live, along with how much each person added.
 
-**Version 1.4.0** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+**Version 1.5.0** · what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 You can open `index.html` right away: with no keys in `config.js` it runs in **demo mode**, which saves to that browser only and has invites switched off. To share it with friends, follow the four steps below. None of them need you to write any code.
 
 ## Your setup so far
 
 - **Supabase project:** "Hoardling" in Vi's Databases, hosted in Singapore (`pleegtsbqsqaqxrlvwoa`).
-- **Database:** `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v2-push.sql`, `supabase/v3.sql` and `supabase/v4-security.sql` have all been run on it. **For 1.3.2, `supabase/v5-invite-preview.sql` also has to be run** (it lets invite links show who invited you). Until then invite links show a plainer "You've been invited" screen; everything else works.
+- **Database:** `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v2-push.sql`, `supabase/v3.sql` and `supabase/v4-security.sql` have all been run on it. `supabase/v5-invite-preview.sql` and `supabase/v6-offline.sql` (for 1.5.0's offline mode) have been run too.
 - **Notifications:** the `notify` edge function is deployed. Its signing keys live in Supabase Vault, not in this folder.
 - **Keys:** `config.js` holds the project URL, the publishable key and the public push key.
 
@@ -24,6 +24,7 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 | `art3d/` | Blender renders used in the app: each creature at all 5 stages as moving layers (body, head, tail, wings, crest, and open, happy and sleepy eyes), the eggs, nest, chest at 5 fill levels, the lute in its stand, the bard's lyre, the paper scroll pieces (a rolled scroll, its knob, a slice of roll and the ribbon bow), and the tavern at day, dusk and night |
 | `art3d/parts.js` | Where each creature layer sits and the point it turns around (tail base, shoulders, neck) |
 | `store.js` | Saving and loading, either Supabase or demo mode |
+| `bard.js` | The improvising bard: plucked strings modelled with the Karplus–Strong method, winds and the hurdy-gurdy from oscillators, drums from shaped noise, and the rules that make up the tunes |
 | `config.js` | **Your Supabase keys go here** |
 | `supabase/schema.sql` | The database: tables, security rules and live updates |
 | `supabase/v2.sql` | Added in 1.1.0: goals, challenges, split, pet care, reasons, comments, reactions, notification rules |
@@ -31,10 +32,11 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 | `supabase/v3.sql` | Added in 1.3.0: the Debt book and Tavern tab tables, their security rules and live updates |
 | `supabase/v4-security.sql` | Added in 1.3.1: limits on guessing codes, flooding and backdating, tab payments the owner confirms, and tighter rules on what can be changed |
 | `supabase/v5-invite-preview.sql` | Added in 1.3.2: the preview an invite link shows on the title screen (who invited you, the jar's pet or the tab's name) |
+| `supabase/v6-offline.sql` | Added in 1.5.0: entries made offline keep their time (up to 3 days back) and the id the phone gave them, so a change sent twice is saved once |
 | `vercel.json` | Security headers for the website (which sites the app may load from, no framing, and so on) |
 | `.gitignore`, `.vercelignore` | Keep secret files out of GitHub, and keep the Blender and database files off the public website |
 | `supabase/functions/notify/` | Edge function that sends push notifications |
-| `manifest.webmanifest`, `sw.js`, `icons/` | What makes it installable and load offline. Icons and store screenshots are rendered from the 3D scene |
+| `manifest.webmanifest`, `sw.js`, `icons/` | What makes it installable and work offline. `sw.js` saves the app, the Supabase library, the font and every picture on the phone when it installs. Icons and store screenshots are rendered from the 3D scene |
 | `icons/promo-1920x1080.png` | Promo banner for the Play Store "feature graphic" or social posts |
 | `blender/hoardling.blend` | The 3D models (wolf, dragon, phoenix, chest, eggs, nest, lute, lyre, scroll, tavern). Text blocks inside it re-render the art: `asset_render.py` (eggs, nest, chest, lute, rooms), `part_render.py` (creature layers), `room_palette.py` (day, dusk and night colours), `tavern_v14.py` (plank platform, bar counter, shadows), `textures_v14.py` (wood, plaster, stone and cobblestone textures, lamps off by day) and `lyre_v14.py` (the lyre) |
 | `CHANGELOG.md` | What changed in each version |
@@ -43,7 +45,7 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 ## 1. Set up Supabase (about 5 minutes)
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql` and click **Run**. Then do the same, in order, with `supabase/v2.sql`, `supabase/v2-push.sql`, `supabase/v3.sql`, `supabase/v4-security.sql` and `supabase/v5-invite-preview.sql`. Running any of them again later is safe.
+2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql` and click **Run**. Then do the same, in order, with `supabase/v2.sql`, `supabase/v2-push.sql`, `supabase/v3.sql`, `supabase/v4-security.sql`, `supabase/v5-invite-preview.sql` and `supabase/v6-offline.sql`. Running any of them again later is safe.
 3. Open **Authentication → Sign In / Providers** and turn on **Allow anonymous sign-ins**. This lets people use the app without making an account first. Leave **Email** on as well, so people can save their account later.
 4. Click **Connect** at the top of your project (or open **Settings → API Keys**). Copy the **Project URL** and the **publishable key**, which starts with `sb_publishable_`, into `config.js`. An older project's legacy `anon` key works too.
 
@@ -134,8 +136,10 @@ Added in 1.1.0 unless noted. The 1.2 and 1.3 look is described under **Look and 
 - **Hatching:** when the egg hatches, the chest slides to the middle of the platform and the creature takes its spot beside it.
 - **The beasts:** a silver-grey dire wolf, a lilac dragon with pink wings and a fiery phoenix.
 - **Behaviours:** the creature blinks, follows your cursor or finger with its eyes, tilts its head (the phoenix sways its crest) and wags its tail. Dragon and phoenix wings flap. Tap it to pet it: it squints happily, blushes and says something in a speech bubble. Pet it too much and it reacts. When nobody has fed the hoard for over a week, it falls asleep.
-- **The lute:** tap the lute in its stand to open Bard's corner, a player card right under the room with no popups. It has a carved bard's lyre that sways while music plays, now-playing info, play, skip and a numbered "side a" tracklist for songs from your device (never uploaded). YouTube and Spotify links play inside the same card. Closing the card keeps your own songs playing; closing it during YouTube or Spotify stops them, since those players can't run hidden. Spotify plays full songs only if you're logged in to Spotify in that browser; otherwise it plays 30-second previews.
+- **The lute:** tap the lute in its stand to open Bard's corner, a player card right under the room with no popups. It has a carved bard's lyre that sways while music plays, now-playing info, play, skip and a numbered "side a" tracklist for songs from your device (never uploaded). YouTube and Spotify links play inside the same card. Closing the card keeps the bard and your own songs playing; closing it during YouTube or Spotify stops them, since those players can't run hidden. Spotify plays full songs on computers if you're logged in to Spotify in that browser; on phones Spotify only allows 30-second previews inside other apps.
+- **The improvising bard:** the first tab in Bard's corner. A medieval band (lyre, lute, hammered dulcimer, ocarina, recorder, hurdy-gurdy and frame drum) makes up new tunes as it plays, in four moods: Lively, Gentle, Night, or By the hour (following the tavern's time of day). Instruments can be switched on and off. It's synthesised live in `bard.js` with no sound files, so it works offline, and it plays a little flourish when coins go in.
 - **Tavern music:** an original background tune (`audio/tavern.mp3`, made for this app, free to use) starts after your first tap, as browsers require, and loops without a gap. Turn it on or off with the music button in the header or in Bard's corner. It fades out while your own music plays.
+- **Offline:** the app opens and works with no internet, once it has been opened with internet. Each time it loads your jars, debt book and tavern tabs it keeps a copy on the phone; with no connection it shows that copy, with an **Offline** badge in the header. Coins in and out, comments, reactions, feeding, playing and Debt book changes made offline appear straight away marked "waiting to sync", wait in a queue on the phone, and are sent in order as soon as the connection is back ("Synced 3 changes made offline"). The party gets their notifications then. If the server turns a change down (say a friend emptied the jar first), the app says so and drops it. Starting a jar, joining, invites, settings and Tavern tab changes need a connection and say so. Signing out is blocked while changes are still waiting, so nothing is lost.
 - **Mood** depends on how recently anyone fed the hoard, and drops after a few quiet days.
 - **Party tab:** shows each member's share of all coins added, plus the invite code and an invite link. The owner can remove members or make a new code; their past coins stay in the ledger. Anyone can leave, and only the owner can delete the hoard.
 - **Guest accounts** are tied to one device. Nobody needs an email to start: the app makes a guest account by itself. The title screen shows which account you're on. A guest sees "Playing as a guest on this phone · Save your hoard" and can add an email right there (or in **Settings → App**), so their jars can be opened on any phone. On a new phone, use "Already have a hoard? Sign in with email". Sign-in is by an emailed link, with no password.
@@ -152,7 +156,8 @@ Hoardling was checked against the usual ways people attack small apps. Each rule
 - **The key in the browser is the public one.** `config.js` holds only the publishable key and the public push key. The secret key, the push signing key and the reminder secret live in Supabase Vault. `.gitignore` keeps `.env` and key files out of GitHub.
 - **Prices and amounts can't be bent.** Amounts must be above zero and below a sane limit (no −1, no "NaN"), a jar can't go below empty, only the tab owner can change the bill, and nobody can set the date a coin or payment was logged.
 - **No faked payments.** A payment a member logs on a Tavern tab says "waiting to be confirmed" and doesn't count until the owner taps Confirm.
-- **No flooding.** At most 30 coins, 20 comments and 30 tab payments a minute per person.
+- **No flooding.** At most 30 coins, 20 comments and 30 tab payments a minute per person, counted by when they reach the server.
+- **No rewriting history.** Since 1.5.0 an entry made offline may carry the time it was made, but only up to 3 days back and never in the future; anything else gets the server's time.
 - **No promoting yourself.** You can only rename yourself; who owns a hoard or tab is set by the database and can't be changed.
 - **Codes can't be guessed.** After 10 wrong invite or tab codes in 15 minutes, that account has to wait.
 - **Names can't run code.** Everything people type is shown as plain text, and the security headers in `vercel.json` stop the page from running scripts from anywhere but this site and the Supabase library.
@@ -163,4 +168,4 @@ If you ever move to a different Supabase project, change the project address in 
 ## Good to know
 
 - Free Supabase projects can be paused after a period of no activity. If the app says it can't reach the hoard, open your Supabase dashboard and restore the project.
-- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v17` to `hoardling-v18`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match.
+- After you change app files, raise `VERSION` in `sw.js` (for example from `hoardling-v19` to `hoardling-v20`) so installed copies pick up the change. Add a new entry at the top of `CHANGELOG.md`, and change the version line at the top of this README to match. If you add or rename a picture in `art3d/`, add it to the `EXTRA` list in `sw.js` so it's saved for offline use.

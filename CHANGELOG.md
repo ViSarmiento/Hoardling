@@ -4,6 +4,39 @@ All notable changes to Hoardling are listed here, newest first. Version numbers 
 
 The `sw.js` cache name for each release is in brackets. Raise it whenever app files change, so installed copies update.
 
+## [1.5.0] - 2026-12-13 (`hoardling-v19`)
+
+Hoardling works offline, a band for the bard, a title screen that stays put, and a scroll shelf that keeps up with you. Includes a database update, `supabase/v6-offline.sql` (already applied to the Hoardling project).
+
+### Added
+- **Offline mode.** The app now opens and works with no internet, once it has been opened with internet on that phone.
+  - Every time it loads your jars, debt book and tavern tabs, it keeps a copy on the phone (in IndexedDB). With no connection it shows that copy, and an **Offline** badge appears in the header.
+  - Coins in and out, comments, reactions, feeding and playing, and Debt book changes made offline show up straight away, marked **waiting to sync** in the ledger. They wait in a queue on the phone (it survives closing the app) and are sent in order as soon as the connection is back. The badge counts them ("Offline · 3 waiting", then "Syncing 3…"), and a message says when they're done.
+  - Your party's notifications for those changes go out when they actually reach the server.
+  - If the server turns a queued change down (for example a friend emptied the jar first, so your coins-out no longer fits), it's dropped with a message saying why, along with anything attached to it.
+  - Feeding and playing check the timers on the phone too, so feeding twice offline is caught straight away.
+  - Starting or joining a jar, invites, settings, tavern tab changes and sign-in need a connection, and now say "You're offline" plainly instead of a vague error. Signing out is blocked while changes are still waiting, so they can't be lost.
+  - The app also works on "wifi with no internet": if the network doesn't answer within 4 seconds, the saved copy is used.
+- **Everything is saved for offline at install:** the Supabase library, the title font, every creature at every stage, the tavern at every time of day and the tavern tune, not just the pictures you had already seen.
+- **The improvising bard.** Bard's corner has a new first tab, **The bard**. Press **Let the bard play** and a small medieval band makes up tunes on the spot, so you never hear the same one twice. Each tune gets a name (like "The Merry Lantern Jig" or "Ember's Lullaby") and shows its key and mode.
+  - **The band:** lyre, lute, hammered dulcimer, ocarina, recorder, hurdy-gurdy drone and frame drum with tambourine. Turn any of them on or off; at least one instrument that plays a tune stays on. Your choice is remembered on that phone.
+  - **Moods:** Lively (jigs), Gentle (ballads in 3/4), Night (slow lullabies), or **By the hour**, which follows the tavern's time of day.
+  - Tunes are built like real folk tunes: a phrase, an answer that comes home, a second part, then the first part again with a new instrument leading. The second wind joins in harmony when a tune comes round again.
+  - Adding coins while the band plays sets off a quick run on the dulcimer and a shake of the tambourine.
+  - It uses no sound files, so it plays offline. It's made live in the browser (new file `bard.js`) and uses about 3–5% of one processor core.
+
+### Changed
+- **The title screen no longer scrolls.** It's a title screen, so it stays put.
+- **Scrolls can be changed mid-animation.** Picking another scroll while one is still moving cancels the first straight away and goes to the new one, instead of making you wait. Tapping a scroll while it's opening closes it again. Switching from one open scroll to another is quicker too.
+- When the sign-in box is open on the title screen, the beast steps aside and the logo shrinks, so the box and the keyboard fit on small phones.
+- Database (`supabase/v6-offline.sql`): the phone may choose the id of a new entry or comment, an entry may carry the time it was made (up to 3 days back, never in the future), and the 30-a-minute limit counts entries by when they reach the server.
+
+### Fixed
+- **Swiping on the title screen scrolled the tavern behind it.** Each swipe moved the hidden page, so you entered the tavern halfway down, and on phones the browser bar slid in and out, making the title screen jump. The page behind is now locked while the title screen is up.
+- **Empty space around the Spotify player.** The player picked up the styles of the beast-picker cards (they shared a class name), which gave it a border, padding, a background and, on phones, a grid layout. It now sits at Spotify's own size with no gap.
+- The Spotify note now says plainly that full songs play on computers when you're logged in to Spotify, and that phones only get 30-second previews inside other apps (Spotify's rule).
+- On narrow phones the four music tabs sit in two rows instead of overlapping.
+
 ## [1.4.0] - 2026-12-12 (`hoardling-v17`)
 
 A new way to move around the app, a welcome tour, and a reworked tavern. No database changes.
@@ -152,7 +185,8 @@ First version.
 - An installable web app that works offline, ready for PWABuilder to wrap into an Android APK.
 - Supabase database with security rules and live updates (`supabase/schema.sql`).
 
-[1.4.0]: https://github.com/ViSarmiento/hoardling/compare/904c9da...HEAD
+[1.5.0]: https://github.com/ViSarmiento/hoardling/compare/35fa791...HEAD
+[1.4.0]: https://github.com/ViSarmiento/hoardling/compare/904c9da...35fa791
 [1.3.3]: https://github.com/ViSarmiento/hoardling/compare/3f74e12...904c9da
 [1.3.2]: https://github.com/ViSarmiento/hoardling/compare/c2c88df...3f74e12
 [1.3.1]: https://github.com/ViSarmiento/hoardling/compare/acf00bf...c2c88df

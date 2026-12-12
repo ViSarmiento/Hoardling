@@ -317,62 +317,86 @@
     const a = $('rack').getBoundingClientRect();
     if (a.top < 0 || a.top > innerHeight * .35) { $('rack').scrollIntoView({ behavior: motionOK() ? 'smooth' : 'auto', block: 'start' }); await wait(motionOK() ? 420 : 0); }
   }
-  let BUSY = false;
+  // Each pick gets a number. A newer pick cancels an older one that is still moving: the moving scroll snaps
+  // shut where it is, and the new one starts at once, so you can change your mind mid-animation.
+  let BUSY = false, GEN = 0, MOV = null;   // MOV: which scroll is moving and which way ('open' or 'close')
+  const done = a => a.finished.catch(() => { });            // a cancelled animation rejects; that's expected here
+  const live = g => g === GEN;
+  function snapShut() {
+    document.querySelectorAll('.rollx.flyer').forEach(f => f.remove());
+    document.querySelectorAll('.panel.moving,.panel.unrolling,.panel.gone').forEach(p => {
+      p.getAnimations({ subtree: true }).forEach(a => a.cancel()); p.classList.remove('moving', 'unrolling', 'gone');
+    });
+    S.unrolled = false; MOV = null; renderTabs();
+  }
   async function pickScroll(t) {
-    if (BUSY) return;
-    if (S.unrolled && S.tab === t) { BUSY = true; try { await rollUp(); } finally { BUSY = false; } return; }   // tapping the open scroll's spot rolls it back up
+    const g = ++GEN, hurry = BUSY || S.unrolled;   // switching or changing your mind: everything moves a little faster
+    if (BUSY) {
+      const was = MOV; snapShut();
+      if (was && was.t === t && was.dir === 'open') { BUSY = false; return; }   // tapping the scroll that's opening closes it
+    } else if (S.unrolled && S.tab === t) {                                          // tapping the open scroll's spot rolls it back up
+      BUSY = true; try { await rollUp(g); } finally { if (live(g)) BUSY = false; } return;
+    }
     BUSY = true; SFX.tick();
     try {
-      if (S.unrolled) await rollUp();
+      if (S.unrolled) await rollUp(g, true);   // switching scrolls: the open one rolls up quickly first
+      if (!live(g)) return;
       S.tab = t; S.unrolled = false; sectionData();
-      await unroll(t);
-    } finally { BUSY = false; }
+      await unroll(t, g, hurry);
+    } finally { if (live(g)) { BUSY = false; MOV = null; } }
   }
-  async function unroll(t) {
+  async function unroll(t, g = GEN, quick = false) {
     const p = $('p-' + t), slot = document.querySelector(`#rack .slot[data-tab="${t}"]`), img = slot.querySelector('img');
     p.querySelector('.sheet-in').scrollTop = 0;
     if (!motionOK()) { S.unrolled = true; renderTabs(); return; }
-    await intoView();
+    MOV = { t, dir: 'open' };
+    await intoView(); if (!live(g)) return;
     p.classList.add('moving'); p.hidden = false; $('rackHint').hidden = true;
     const top = p.querySelector('.rollx.rtop'), bot = p.querySelector('.rollx.rbot'), sheet = p.querySelector('.sheet');
     const f = flyer(), from = upright(img), to = flatAt(top);
     Object.assign(f.style, from); slot.classList.add('out');
     // 1. the bow comes undone, 2. the scroll lifts off the shelf, twists flat and lands at the top of the reading area
-    f.querySelector('.bow').animate([{ opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%,-80%) scale(1.5) rotate(20deg)' }], { duration: 300, easing: 'ease-in', fill: 'forwards' });
+    f.querySelector('.bow').animate([{ opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%,-80%) scale(1.5) rotate(20deg)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
     const lift = { ...from, top: parseFloat(from.top) - 26 + 'px', transform: 'rotate(80deg)', offset: .22 };
-    await f.animate([from, lift, { ...to, top: parseFloat(to.top) - 14 + 'px', transform: 'rotate(-2deg)', offset: .85 }, to],
-      { duration: 820, delay: 180, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' }).finished;
+    await done(f.animate([from, lift, { ...to, top: parseFloat(to.top) - 14 + 'px', transform: 'rotate(-2deg)', offset: .85 }, to],
+      { duration: quick ? 560 : 720, delay: quick ? 40 : 120, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' }));
+    if (!live(g)) return;
     f.remove(); p.classList.add('unrolling'); SFX.clink();
     // 3. it unrolls downward: the bottom roller slides down and the paper shows behind it
-    const H = p.clientHeight, dur = 820, ease = 'cubic-bezier(.33,.55,.25,1)';
+    const H = p.clientHeight, dur = quick ? 600 : 760, ease = 'cubic-bezier(.33,.55,.25,1)';
     sheet.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)' }], { duration: dur, easing: ease });
     p.querySelector('.sheet-in').animate([{ opacity: .2 }, { opacity: 1 }], { duration: dur, easing: 'ease-out' });
-    await bot.animate([{ transform: `translateY(${-H}px)` }, { transform: 'translateY(0)' }], { duration: dur, easing: ease }).finished;
-    p.classList.remove('moving', 'unrolling'); S.unrolled = true; renderTabs();
+    await done(bot.animate([{ transform: `translateY(${-H}px)` }, { transform: 'translateY(0)' }], { duration: dur, easing: ease }));
+    if (!live(g)) return;
+    p.classList.remove('moving', 'unrolling'); S.unrolled = true; MOV = null; renderTabs();
   }
-  async function rollUp() {
+  async function rollUp(g = GEN, quick = false) {
     const t = S.tab, p = $('p-' + t), slot = document.querySelector(`#rack .slot[data-tab="${t}"]`), img = slot.querySelector('img');
     if (!motionOK()) { S.unrolled = false; renderTabs(); return; }
-    await intoView();
+    MOV = { t, dir: 'close' };
+    await intoView(); if (!live(g)) return;
     p.classList.add('moving', 'unrolling');
     const top = p.querySelector('.rollx.rtop'), bot = p.querySelector('.rollx.rbot'), sheet = p.querySelector('.sheet'), H = p.clientHeight;
+    const d1 = quick ? 260 : 420, d2 = quick ? 380 : 520;
     // the paper rolls back up into the top roller…
-    sheet.animate([{ clipPath: 'inset(0 0 0% 0)' }, { clipPath: 'inset(0 0 100% 0)' }], { duration: 420, easing: 'ease-in', fill: 'forwards' });
-    await bot.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-H}px)` }], { duration: 420, easing: 'ease-in', fill: 'forwards' }).finished;
+    sheet.animate([{ clipPath: 'inset(0 0 0% 0)' }, { clipPath: 'inset(0 0 100% 0)' }], { duration: d1, easing: 'ease-in', fill: 'forwards' });
+    await done(bot.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-H}px)` }], { duration: d1, easing: 'ease-in', fill: 'forwards' }));
+    if (!live(g)) return;
     // …and the roll goes back on the shelf, standing up, with its bow tied again
     const f = flyer(), from = flatAt(top), to = upright(img);
-    f.querySelector('.bow').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 300, fill: 'both' });
+    f.querySelector('.bow').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: d2 * .55, fill: 'both' });
     p.classList.add('gone');
-    await f.animate([from, { ...to, top: parseFloat(to.top) - 20 + 'px', transform: 'rotate(84deg)', offset: .8 }, to], { duration: 520, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' }).finished;
+    await done(f.animate([from, { ...to, top: parseFloat(to.top) - 20 + 'px', transform: 'rotate(84deg)', offset: .8 }, to], { duration: d2, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' }));
+    if (!live(g)) return;
     f.remove(); p.getAnimations({ subtree: true }).forEach(a => a.cancel()); p.classList.remove('moving', 'unrolling', 'gone');
-    S.unrolled = false; renderTabs();
+    S.unrolled = false; MOV = null; renderTabs();
   }
   // ---------- the welcome guide: a one-time tour for new players, with a spotlight on each part it explains ----------
   const GUIDE_KEY = 'hoardling-guide-done';
   const slotSel = (...t) => t.map(x => `#rack .slot[data-tab="${x}"]`);
   const GUIDE = [
     { title: 'Welcome to Hoardling!', art: 'pet', body: c => `<p>A savings jar you share with your friends, guarded by a little beast that grows as the jar fills up.</p><p>Here’s a quick look around. It takes about a minute.</p>` },
-    { title: 'Your beast', at: ['.scard'], body: c => `<p>This is <b>${esc(S.data.hoard.pet_name)}</b>. It starts as an egg, hatches, and grows through five stages as your party gets closer to the goal.</p><p>Tap it to give it a pat. Tap the lute for some tavern music.</p>` },
+    { title: 'Your beast', at: ['.scard'], body: c => `<p>This is <b>${esc(S.data.hoard.pet_name)}</b>. It starts as an egg, hatches, and grows through five stages as your party gets closer to the goal.</p><p>Tap it to give it a pat. Tap the lute to call the bard and his band.</p>` },
     { title: 'Feed it and play', at: ['#care'], body: c => `<p>Your beast gets hungry and bored. Feed it every few hours and play with it now and then to keep it happy.</p><p>Anyone in the party can do it, so take turns!</p>` },
     { title: 'Drop coins in', at: ['#coinF .bal', '#go'], body: c => `<p>Saved some money? Type the amount and tap <b>Feed the hoard</b>. Took some out? Switch to <b>Coins out</b> first.</p><p>Everyone in your party sees every entry. The <b>Count coins</b> button helps you add up a pile of bills and coins.</p>` },
     { title: 'The scroll shelf', at: ['#rack'], body: c => `<p>Everything else lives on these scrolls. Tap one to unroll it; tap its empty spot to roll it back up.</p><ul><li><b>Ledger:</b> every coin in and out</li><li><b>Party:</b> who’s in, and your invite code</li><li><b>Goals:</b> your goal, streaks and challenges</li><li><b>Stats:</b> charts of your saving</li></ul>` },
@@ -480,7 +504,7 @@
       const tag = e.amount < 0 && e.tag ? `<span class="rtag">${esc(REASON[e.tag] || e.tag)}</span>` : '';
       const pills = Object.entries(rx).map(([em, us]) => `<button type="button" class="rx${us.includes(S.uid) ? ' on' : ''}" data-rx="${esc(e.id)}" data-em="${em}" title="${esc(us.map(u => u === S.uid ? 'You' : nameOf(u)).join(', '))}">${em} ${us.length}</button>`).join('');
       const thread = open ? `<div class="thread"><div class="pick">${EMOJIS.map(em => `<button type="button" data-rx="${esc(e.id)}" data-em="${em}" aria-label="React ${em}" aria-pressed="${!!(rx[em] && rx[em].includes(S.uid))}">${em}</button>`).join('')}</div>${cm.map(c => `<div class="cm"><span class="av sm" style="background:${colorOf(c.user_id)}">${esc(nameOf(c.user_id)[0] || '?')}</span><p><b>${esc(c.user_id === S.uid ? 'You' : nameOf(c.user_id))}</b> ${esc(c.body)} <small>${esc(ago(c.created_at))}</small></p>${c.user_id === S.uid || owner() ? `<button type="button" class="x sm" data-dc="${esc(c.id)}" aria-label="Delete comment">×</button>` : ''}</div>`).join('')}<form class="inline cmf" data-cf="${esc(e.id)}"><input class="in" maxlength="120" placeholder="Say something nice…" aria-label="Comment" required><button class="btn">Send</button></form></div>` : '';
-      return `<div class="le${open ? ' open' : ''}"><span class="av" style="background:${colorOf(e.user_id)}">${esc(n[0] || '?')}</span><div><b>${esc(e.note || (e.amount > 0 ? 'Coins in' : 'Coins out'))}</b><small>${esc(e.user_id === S.uid ? 'You' : n)} · ${esc(dateTxt(e.created_at))}</small>${tag}</div><span class="a${e.amount < 0 ? ' o' : ''}">${e.amount > 0 ? '+' : '−'}${esc(fmt(Math.abs(e.amount)))}</span>${can ? `<button type="button" class="x" data-del="${esc(e.id)}" aria-label="Remove entry">×</button>` : '<span></span>'}<div class="social">${pills}<button type="button" class="rx add" data-open="${esc(e.id)}" aria-expanded="${open}">${cm.length ? '💬 ' + cm.length : '💬 ☺'}</button></div>${thread}</div>`;
+      return `<div class="le${open ? ' open' : ''}"><span class="av" style="background:${colorOf(e.user_id)}">${esc(n[0] || '?')}</span><div><b>${esc(e.note || (e.amount > 0 ? 'Coins in' : 'Coins out'))}</b><small>${esc(e.user_id === S.uid ? 'You' : n)} · ${esc(dateTxt(e.created_at))}${e.pending ? ' · <span class="pend">waiting to sync</span>' : ''}</small>${tag}</div><span class="a${e.amount < 0 ? ' o' : ''}">${e.amount > 0 ? '+' : '−'}${esc(fmt(Math.abs(e.amount)))}</span>${can ? `<button type="button" class="x" data-del="${esc(e.id)}" aria-label="Remove entry">×</button>` : '<span></span>'}<div class="social">${pills}<button type="button" class="rx add" data-open="${esc(e.id)}" aria-expanded="${open}">${cm.length ? '💬 ' + cm.length : '💬 ☺'}</button></div>${thread}</div>`;
     }).join('') : `<p class="empty">${S.filter === 'mine' ? 'You haven’t logged any coins yet.' : 'No coins logged yet. Drop some in the jar, then record them above.'}</p>`;
     $('more').hidden = all.length <= S.shown;
   }
@@ -870,6 +894,26 @@
   }
   const clearBadge = () => { try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch (e) { } };
 
+  /* ---------- offline: a badge in the header, and a refresh once queued changes reach the server ---------- */
+  let NET = { online: true, pending: 0, syncing: false };
+  function netStatus(st, ev) {
+    const wasOff = !NET.online; NET = st;
+    const chip = $('netChip'), n = st.pending;
+    chip.hidden = st.online && !n;
+    chip.classList.toggle('off', !st.online);
+    chip.textContent = !st.online ? (n ? `Offline · ${n} waiting` : 'Offline') : st.syncing ? `Syncing ${n}…` : `${n} waiting to sync`;
+    chip.setAttribute('aria-label', !st.online ? `Offline. ${n ? n + ' change' + (n === 1 ? '' : 's') + ' will sync when you’re back online.' : 'Showing what was saved on this phone.'}` : `${n} change${n === 1 ? '' : 's'} waiting to sync`);
+    if (ev.rejected && ev.rejected.length) toast(`${ev.rejected.length === 1 ? 'A change made offline' : ev.rejected.length + ' changes made offline'} couldn’t be saved: ${ev.rejected[0].msg}`);
+    else if (ev.synced) toast(`Synced ${ev.synced} change${ev.synced === 1 ? '' : 's'} made offline`);
+    if ((ev.synced || ev.rejected && ev.rejected.length || (wasOff && st.online)) && S.data) {
+      refresh({ keepSay: true }).catch(() => { });
+      if (S.tab === 'debts' || S.tab === 'tavern') sectionData();
+    }
+  }
+  $('netChip').onclick = () => toast(!NET.online
+    ? 'No internet right now. You’re seeing what was saved on this phone. Coins, comments, feeding and debts you add are kept and sync by themselves when you’re back online.'
+    : NET.pending ? 'Sending the changes you made offline…' : 'All synced.');
+
   /* ---------- data flow ---------- */
   async function refresh(opts = {}) {
     if (!S.id) return;
@@ -956,6 +1000,7 @@
       $('amt').value = ''; $('note').value = ''; S.reason = '';
       S.store.notify(S.id, 'entry', en.id);
       dir > 0 ? SFX.clink() : SFX.out();
+      if (dir > 0 && M.kind === 'bard' && BD.band) BD.band.flourish();
       const sp = S.data.hoard.species;
       if (dir > 0) { coinDrop(); setTimeout(hop, 700); }
       await refresh({ keepSay: true });
@@ -1080,14 +1125,16 @@
   function openMusic() {
     store('coin-hoard-lute', '1'); luteHint();
     $('mYt').value = store('coin-hoard-yt') || ''; $('mSp').value = store('coin-hoard-sp') || '';
-    if ($('bard').hidden) setSrc(store('coin-hoard-src') || 'files');
+    if ($('bard').hidden) setSrc(store('coin-hoard-src') || 'bard');
+    renderBard();
     $('mErr').textContent = ''; renderNow(); $('bard').hidden = false;
     const r = $('bard').getBoundingClientRect();
     if (r.top < 0 || r.bottom > innerHeight) $('bard').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
   }
   function setSrc(name) {
+    if (!['bard', 'files', 'youtube', 'spotify'].includes(name)) name = 'bard';
     document.querySelectorAll('#bard [data-src]').forEach(b => b.setAttribute('aria-selected', b.dataset.src === name));
-    ['files', 'youtube', 'spotify'].forEach(n => { $('src-' + n).hidden = n !== name; });
+    ['bard', 'files', 'youtube', 'spotify'].forEach(n => { $('src-' + n).hidden = n !== name; });
     store('coin-hoard-src', name); $('mErr').textContent = '';
   }
   document.querySelector('#bard .pills').onclick = e => { const b = e.target.closest('[data-src]'); if (b) setSrc(b.dataset.src); };
@@ -1120,22 +1167,24 @@
   const mmss = s => (isFinite(s) && s > 0 ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '');
   function renderNow() {
     const t = M.kind === 'local' ? M.tracks[M.i] : null;
-    $('npLabel').textContent = M.kind ? 'Now on the lute' : 'Bard’s corner';
-    $('npTitle').textContent = t ? t.name : M.kind === 'embed' ? M.title : 'Pick a tune';
-    $('npSub').textContent = t ? `Your songs · ${M.i + 1} of ${M.tracks.length}` : M.kind === 'embed' ? (M.title === 'Spotify' ? 'From Spotify' : 'From YouTube') : 'Your songs, a YouTube link or a Spotify link';
+    const bd = M.kind === 'bard';
+    $('npLabel').textContent = bd ? 'The bard is playing' : M.kind ? 'Now on the lute' : 'Bard’s corner';
+    $('npTitle').textContent = bd ? (BD.info ? BD.info.title : 'Tuning up…') : t ? t.name : M.kind === 'embed' ? M.title : 'Pick a tune';
+    $('npSub').textContent = bd ? (BD.info ? BD.info.sub : 'Making up a tune') : t ? `Your songs · ${M.i + 1} of ${M.tracks.length}` : M.kind === 'embed' ? (M.title === 'Spotify' ? 'From Spotify' : 'From YouTube') : 'Let the bard play, or pick your own songs';
     $('npLocal').hidden = M.kind !== 'local'; $('npStop').hidden = !M.kind;
     $('bHide').setAttribute('aria-label', M.kind === 'embed' ? 'Stop and close Bard’s corner' : 'Close Bard’s corner');
     $('bgmSwitch').checked = BGM.want;
   }
   function stopAll() {
-    audio.pause(); audio.removeAttribute('src'); $('dEmbed').innerHTML = ''; M.kind = null;
-    setMusic(false); renderList(); renderNow();
+    stopBard(); audio.pause(); audio.removeAttribute('src'); $('dEmbed').innerHTML = ''; M.kind = null;
+    setMusic(false); renderList(); renderNow(); renderBard();
   }
   function playEmbed(src, title, height) {
-    audio.pause(); M.kind = 'embed'; M.title = title;
+    stopBard(); audio.pause(); M.kind = 'embed'; M.title = title;
     const yt = title === 'YouTube';
-    $('dEmbed').innerHTML = `<iframe class="${yt ? 'yt' : 'sp'}" src="${esc(src)}" ${yt ? '' : `height="${height}"`} allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="${esc(title)} player"></iframe>`;
-    setMusic(true); renderNow(); renderList();
+    // the class is "spot", not "sp": .sp already styles the beast picker cards, which gave this player a border, padding and a grid on phones
+    $('dEmbed').innerHTML = `<iframe class="${yt ? 'yt' : 'spot'}" src="${esc(src)}" ${yt ? '' : `height="${height}"`} allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="${esc(title)} player"></iframe>`;
+    setMusic(true); renderNow(); renderList(); renderBard();
   }
   $('src-youtube').onsubmit = e => {
     e.preventDefault(); const src = ytEmbed($('mYt').value);
@@ -1161,9 +1210,9 @@
   $('mList').onclick = e => { const b = e.target.closest('[data-t]'); if (b) playLocal(+b.dataset.t); };
   function playLocal(i) {
     if (!M.tracks.length) return;
-    M.i = (i + M.tracks.length) % M.tracks.length; M.kind = 'local'; $('dEmbed').innerHTML = '';
+    stopBard(); M.i = (i + M.tracks.length) % M.tracks.length; M.kind = 'local'; $('dEmbed').innerHTML = '';
     audio.src = M.tracks[M.i].url; audio.play().catch(() => { });
-    renderList(); renderNow();
+    renderList(); renderNow(); renderBard();
     if ('mediaSession' in navigator) {
       try { navigator.mediaSession.metadata = new MediaMetadata({ title: M.tracks[M.i].name, artist: 'Hoardling', artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }); } catch (e) { }
       [['previoustrack', () => playLocal(M.i - 1)], ['nexttrack', () => playLocal(M.i + 1)], ['play', () => audio.play()], ['pause', () => audio.pause()]].forEach(([a, f]) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { } });
@@ -1180,6 +1229,57 @@
   $('dNext').onclick = () => playLocal(M.i + 1);
   $('npStop').onclick = stopAll;
   renderList();
+
+  /* ---------- the improvising bard: a medieval band made up live in bard.js, no files, works offline ---------- */
+  const BAND = [['lyre', 'Lyre'], ['lute', 'Lute'], ['dulcimer', 'Dulcimer'], ['ocarina', 'Ocarina'], ['recorder', 'Recorder'], ['gurdy', 'Hurdy-gurdy'], ['drum', 'Drums']];
+  const HOUR = { day: 'lively', dusk: 'gentle', night: 'night' };
+  const BD = { band: null, ctx: null, info: null, mood: store('hoardling-bard-mood') || 'auto', inst: {} };
+  try { BD.inst = JSON.parse(store('hoardling-bard-band') || '{}') || {}; } catch (e) { BD.inst = {}; }
+  const bandOn = k => BD.inst[k] !== false;
+  const bandInst = () => Object.fromEntries(BAND.map(([k]) => [k, bandOn(k)]));
+  const hourMood = () => HOUR[Art.skyMode(new Date().getHours())] || 'lively';
+  function bardBand() {
+    if (BD.band) return BD.band;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || !window.Bard) return null;
+    BD.ctx = new AC();
+    BD.band = Bard.create(BD.ctx, BD.ctx.destination, { autoMood: hourMood, names: () => (S.data ? [S.data.hoard.pet_name] : []) });
+    BD.band.onsong = info => { BD.info = info; if (M.kind === 'bard') renderNow(); };
+    return BD.band;
+  }
+  async function playBard() {
+    const b = bardBand();
+    if (!b) { $('mErr').textContent = 'This browser can’t play the bard’s music.'; return; }
+    audio.pause(); $('dEmbed').innerHTML = ''; $('mErr').textContent = '';
+    try { await BD.ctx.resume(); } catch (e) { }
+    b.set({ mood: BD.mood, inst: bandInst() }); BD.info = null; b.start();
+    M.kind = 'bard'; setMusic(true); renderNow(); renderList(); renderBard();
+  }
+  function stopBard() { if (BD.band && BD.band.playing) BD.band.stop(); }
+  function renderBard() {
+    const on = M.kind === 'bard';
+    $('bdPlay').textContent = on ? 'Let the bard rest' : 'Let the bard play'; $('bdPlay').setAttribute('aria-pressed', on);
+    $('bdMood').querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mood === BD.mood));
+    $('bdInst').innerHTML = BAND.map(([k, n]) => `<button type="button" data-inst="${k}" aria-pressed="${bandOn(k)}">${n}</button>`).join('');
+    $('bdHour').textContent = BD.mood === 'auto' ? `By the hour, he plays lively tunes by day, gentle ones at dusk and soft ones at night (right now: ${hourMood()}).` : '';
+  }
+  $('bdPlay').onclick = () => (M.kind === 'bard' ? stopAll() : playBard());
+  $('bdMood').onclick = e => {
+    const b = e.target.closest('[data-mood]'); if (!b) return;
+    BD.mood = b.dataset.mood; store('hoardling-bard-mood', BD.mood);
+    if (BD.band) BD.band.set({ mood: BD.mood });
+    renderBard();
+  };
+  $('bdInst').onclick = e => {
+    const b = e.target.closest('[data-inst]'); if (!b) return;
+    const k = b.dataset.inst, was = bandOn(k);
+    BD.inst[k] = !was;
+    if (!Bard.MELODIC.some(bandOn)) { BD.inst[k] = was; $('mErr').textContent = 'The band needs at least one instrument that can play a tune.'; return; }
+    $('mErr').textContent = ''; store('hoardling-bard-band', JSON.stringify(BD.inst));
+    if (BD.band) BD.band.set({ inst: bandInst() });
+    renderBard(); $('bdInst').querySelector(`[data-inst="${k}"]`).focus();
+  };
+  renderBard();
 
   /* ---------- tavern background music: an original loop, played gaplessly with Web Audio ---------- */
   const LOOP = 53.3333;
@@ -1588,6 +1688,7 @@
     const k = b.dataset.tacct;
     $('tAcct').innerHTML = k === 'close' ? titleAcct(TI) : titleForm(k);
     $('tHint').hidden = k !== 'close';
+    $('title').classList.toggle('formy', k !== 'close');   // the sign-in box needs the room: the beast steps aside
     if (k !== 'close') setTimeout(() => $('tEmail').focus(), 30);
   });
   $('tAcct').addEventListener('submit', async e => {
@@ -1632,11 +1733,14 @@
       $('tGo').textContent = c ? 'Enter the tavern' : 'Begin your hoard';
     }
     $('tAcct').innerHTML = titleAcct(inv); $('tHint').hidden = true;
-    t.hidden = false; t.classList.remove('out'); setTimeout(() => $('tGo').focus({ preventScroll: true }), 50);
+    // a title screen doesn't scroll: lock the page behind it, or a swipe here scrolls the tavern underneath
+    // (and on phones makes the browser bar slide in and out, so the title screen jumps)
+    document.documentElement.classList.add('title-on');
+    t.hidden = false; t.classList.remove('out', 'formy'); setTimeout(() => $('tGo').focus({ preventScroll: true }), 50);
     let gone = false;
     const enter = () => {
       if (gone) return; gone = true; SFX.clink();
-      t.classList.add('out'); setTimeout(() => { t.hidden = true; t.classList.remove('out'); $('tStage').innerHTML = ''; $('tAcct').innerHTML = ''; }, 720);
+      t.classList.add('out'); setTimeout(() => { t.hidden = true; t.classList.remove('out', 'formy'); $('tStage').innerHTML = ''; $('tAcct').innerHTML = ''; document.documentElement.classList.remove('title-on'); }, 720);
       document.removeEventListener('keydown', key);
     };
     const key = e => {
@@ -1664,6 +1768,7 @@
     try {
       S.store = window.makeStore();
       S.uid = await S.store.init(); loadStep(35, 'Counting the coins…'); watchTabs();
+      if (S.store.onStatus) { S.store.onStatus(netStatus); netStatus(S.store.status(), {}); }
       S.hoards = await S.store.listHoards(); loadStep(55, 'Waking your pet…');
     } catch (e) {
       const m = String(e.message || e);
