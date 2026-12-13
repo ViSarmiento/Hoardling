@@ -6,7 +6,7 @@ The `sw.js` cache name for each release is in brackets. Raise it whenever app fi
 
 ## [1.6.0] - 2026-12-14 (`hoardling-v20`)
 
-The Master of Coin, a bard who keeps playing with the screen off, and an app that opens instantly and does more offline. Includes a database update, `supabase/v7-coin.sql`.
+The Master of Coin, a bard who keeps playing with the screen off, and an app that opens instantly and does more offline. Includes a database update, `supabase/v7-coin.sql` (already applied to the Hoardling project).
 
 ### Added
 - **The Master of Coin.** A new scroll on the shelf (💰) that splits money as it comes in, so you don't go broke before the next one. Tell it how much came in and it covers your bills first, feeds your hoard, fills a rainy-day chest, and tells you how much is safe to spend each day until the next pay. Only you can see it.

@@ -9,7 +9,7 @@ You can open `index.html` right away: with no keys in `config.js` it runs in **d
 ## Your setup so far
 
 - **Supabase project:** "Hoardling" in Vi's Databases, hosted in Singapore (`pleegtsbqsqaqxrlvwoa`).
-- **Database:** `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v2-push.sql`, `supabase/v3.sql` and `supabase/v4-security.sql` have all been run on it. `supabase/v5-invite-preview.sql` and `supabase/v6-offline.sql` (for 1.5.0's offline mode) have been run too. **Still to run:** `supabase/v7-coin.sql` for 1.6.0's Master of Coin (until it's run, each person's Master of Coin is kept on their phone only).
+- **Database:** `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v2-push.sql`, `supabase/v3.sql` and `supabase/v4-security.sql` have all been run on it. `supabase/v5-invite-preview.sql`, `supabase/v6-offline.sql` (for 1.5.0's offline mode) and `supabase/v7-coin.sql` (for 1.6.0's Master of Coin) have been run too.
 - **Notifications:** the `notify` edge function is deployed. Its signing keys live in Supabase Vault, not in this folder.
 - **Keys:** `config.js` holds the project URL, the publishable key and the public push key.
 
