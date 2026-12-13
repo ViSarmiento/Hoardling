@@ -94,8 +94,8 @@
 
   /* ---------- toast + modal ---------- */
   let tT;
-  function toast(msg, undo) {
-    $('tTxt').textContent = msg; $('tUndo').hidden = !undo;
+  function toast(msg, undo, label = 'Undo') {
+    $('tTxt').textContent = msg; $('tUndo').hidden = !undo; $('tUndo').textContent = label;
     $('tUndo').onclick = async () => { $('toast').hidden = true; try { await undo(); } catch (e) { toast(e.message); } };
     $('toast').hidden = false; clearTimeout(tT); tT = setTimeout(() => { $('toast').hidden = true; }, 6000);
   }
@@ -226,7 +226,7 @@
     $('hoardPick').hidden = false; $('newJarBtn').hidden = false;
     $('hoardSel').innerHTML = S.hoards.map(x => `<option value="${esc(x.id)}"${x.id === S.id ? ' selected' : ''}>${esc(x.pet_name)} · ${esc(x.name)}</option>`).join('') + '<option value="__new">Start or join another…</option>';
   }
-  const TABS = ['ledger', 'party', 'goals', 'stats', 'debts', 'tavern', 'bestiary', 'settings'];
+  const TABS = ['ledger', 'party', 'goals', 'coin', 'stats', 'debts', 'tavern', 'bestiary', 'settings'];
   function renderTabs(animate) {
     document.querySelectorAll('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
     buildRack();
@@ -286,7 +286,7 @@
     return out;
   }
   // ---------- the scroll shelf: every section is a rolled-up scroll; tap one and it unrolls into the reading area ----------
-  const ICON = { ledger: '🪙', party: '👥', goals: '🎯', stats: '📊', debts: '🪶', tavern: '🍺', bestiary: '📖', settings: '⚙️' };
+  const ICON = { ledger: '🪙', party: '👥', goals: '🎯', coin: '💰', stats: '📊', debts: '🪶', tavern: '🍺', bestiary: '📖', settings: '⚙️' };
   const tabName = t => ((document.querySelector(`.tabs [data-tab="${t}"]`) || {}).textContent || t).trim();
   const rollHTML = bow => `<div class="rollx${bow ? '' : ' plain'}" aria-hidden="true"><i class="k"></i><i class="b"></i><i class="k"></i>${bow ? '<i class="bow"></i>' : ''}</div>`;
   const RATIO = 5.38;   // a closed scroll is 5.38 times as long as it is thick
@@ -400,6 +400,7 @@
     { title: 'Feed it and play', at: ['#care'], body: c => `<p>Your beast gets hungry and bored. Feed it every few hours and play with it now and then to keep it happy.</p><p>Anyone in the party can do it, so take turns!</p>` },
     { title: 'Drop coins in', at: ['#coinF .bal', '#go'], body: c => `<p>Saved some money? Type the amount and tap <b>Feed the hoard</b>. Took some out? Switch to <b>Coins out</b> first.</p><p>Everyone in your party sees every entry. The <b>Count coins</b> button helps you add up a pile of bills and coins.</p>` },
     { title: 'The scroll shelf', at: ['#rack'], body: c => `<p>Everything else lives on these scrolls. Tap one to unroll it; tap its empty spot to roll it back up.</p><ul><li><b>Ledger:</b> every coin in and out</li><li><b>Party:</b> who’s in, and your invite code</li><li><b>Goals:</b> your goal, streaks and challenges</li><li><b>Stats:</b> charts of your saving</li></ul>` },
+    { title: 'Your Master of Coin', at: slotSel('coin'), body: c => `<p>Got paid, or got your allowance? Tell the <b>Master of Coin</b> how much. It covers your bills first, feeds your hoard, fills a rainy-day chest, and tells you how much is safe to spend each day.</p><p>It works for students and people between jobs too. Only you can see it.</p>` },
     { title: 'Money between friends', at: slotSel('debts', 'tavern'), body: c => `<ul><li><b>Debts:</b> your private list of who borrowed from you and what they’ve paid back. Only you can see it.</li><li><b>Tavern tab:</b> split a group bill. Whoever paid up front can see what everyone owes, and each person logs what they paid.</li></ul>` },
     { title: 'Bestiary and Settings', at: slotSel('bestiary', 'settings'), body: c => `<ul><li><b>Bestiary:</b> every beast and stage you’ve unlocked.</li><li><b>Settings:</b> notifications, light or dark, sounds, and saving your account.</li></ul>` },
     { title: 'Bring your party!', art: 'pet', body: c => `<p>Share your invite code from the <b>Party</b> scroll so friends can join your jar.</p>${S.store.mode === 'demo' || S.store.isGuest() ? '<p>Playing as a guest? Save your hoard with your email (on the title screen or in Settings) so you never lose it.</p>' : ''}<p>You can see this guide again any time from <b>Settings → App</b>.</p>` },
@@ -480,7 +481,7 @@
       clearInterval(t); setTimeout(guideStart, 500);
     }, 400);
   }
-  function sectionData() { if (S.tab === 'stats') renderStats(); if (S.tab === 'settings') renderPush(); if (S.tab === 'debts') loadDebts(); if (S.tab === 'tavern') { if (TT.mode === 'join' && TT.preview) renderTavern(); else loadTabs(); } }
+  function sectionData() { if (S.tab === 'coin') coinUI().show(); if (S.tab === 'stats') renderStats(); if (S.tab === 'settings') renderPush(); if (S.tab === 'debts') loadDebts(); if (S.tab === 'tavern') { if (TT.mode === 'join' && TT.preview) renderTavern(); else loadTabs(); } }
   // the carousel stops at the ends instead of wrapping round
   const stepTab = d => { const j = TABS.indexOf(S.tab) + d; if (j >= 0 && j < TABS.length) goTab(TABS[j]); };
   function tabEnds() { const i = TABS.indexOf(S.tab); $('tabPrev').disabled = i <= 0; $('tabNext').disabled = i >= TABS.length - 1; }
@@ -903,22 +904,36 @@
     chip.classList.toggle('off', !st.online);
     chip.textContent = !st.online ? (n ? `Offline · ${n} waiting` : 'Offline') : st.syncing ? `Syncing ${n}…` : `${n} waiting to sync`;
     chip.setAttribute('aria-label', !st.online ? `Offline. ${n ? n + ' change' + (n === 1 ? '' : 's') + ' will sync when you’re back online.' : 'Showing what was saved on this phone.'}` : `${n} change${n === 1 ? '' : 's'} waiting to sync`);
-    if (ev.rejected && ev.rejected.length) toast(`${ev.rejected.length === 1 ? 'A change made offline' : ev.rejected.length + ' changes made offline'} couldn’t be saved: ${ev.rejected[0].msg}`);
-    else if (ev.synced) toast(`Synced ${ev.synced} change${ev.synced === 1 ? '' : 's'} made offline`);
+    const say = ev.rejected && ev.rejected.length ? `${ev.rejected.length === 1 ? 'A change made offline' : ev.rejected.length + ' changes made offline'} couldn’t be saved: ${ev.rejected[0].msg}`
+      : ev.synced ? (ev.background ? `While the app was closed, ${ev.synced} change${ev.synced === 1 ? '' : 's'} made offline reached the server.` : `Synced ${ev.synced} change${ev.synced === 1 ? '' : 's'} made offline`) : '';
+    // not over the title or loading screen: keep it until you're in the tavern
+    if (say) { if ($('app').hidden || !$('boot').hidden || !$('title').hidden) S.later = say; else toast(say); }
+    // the saved copy was updated in the background: show it
+    if (ev.fresh && S.data && ev.fresh === 'load:' + S.id) refresh({ keepSay: true, saved: true }).catch(() => { });
+    if (ev.fresh && ((ev.fresh === 'debts' && S.tab === 'debts') || (ev.fresh === 'tabs' && S.tab === 'tavern')) && S.unrolled) sectionData();
+    if (ev.fresh === 'book' && COIN && S.tab === 'coin' && S.unrolled) COIN.refresh({ book: true });
+    if (ev.fresh) return;
     if ((ev.synced || ev.rejected && ev.rejected.length || (wasOff && st.online)) && S.data) {
       refresh({ keepSay: true }).catch(() => { });
       if (S.tab === 'debts' || S.tab === 'tavern') sectionData();
     }
   }
+  const sinceTxt = t => { if (!t) return 'earlier'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} day${m < 2880 ? '' : 's'} ago`; };
   $('netChip').onclick = () => toast(!NET.online
-    ? 'No internet right now. You’re seeing what was saved on this phone. Coins, comments, feeding and debts you add are kept and sync by themselves when you’re back online.'
+    ? `No internet right now. You’re seeing what was saved on this phone (last updated ${sinceTxt(NET.lastOk)}). Coins, comments, feeding, debts and tab payments you add are kept, and sync by themselves when you’re back online, even if you close the app.`
     : NET.pending ? 'Sending the changes you made offline…' : 'All synced.');
+  // a new version was downloaded in the background: offer to switch to it now
+  if (navigator.serviceWorker) {
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('A new version of Hoardling is ready.', () => location.reload(), 'Update'); });
+  }
 
   /* ---------- data flow ---------- */
   async function refresh(opts = {}) {
     if (!S.id) return;
     const before = S.data && S.data.hoard.id === S.id ? calc() : null;
-    const d = await S.store.load(S.id);
+    // fast: show the copy saved on this phone straight away (it updates itself a moment later); saved: just that copy
+    const d = await S.store.load(S.id, { fast: opts.fast, saved: opts.saved });
     if (!d) { toast('That hoard is gone, or you were removed from it.'); S.hoards = await S.store.listHoards(); return S.hoards.length ? open(S.hoards[0].id) : showWelcome(); }
     S.data = d;
     const after = calc(), hatch = before && before.st === 0 && after.st > 0;
@@ -927,18 +942,45 @@
     if (friendFed && !hatch) { bubble(`${nameOf(after.lastBy)} dropped coins in! *happy wiggle*`); SFX.clink(); }
     if (before && after.st > before.st) grewModal(before.st, after.st, after.lastBy && after.lastBy !== S.uid ? nameOf(after.lastBy) : '');
     checkGoal(after, before); checkBadges(after, !before); maybeAskSplit();
+    if (COIN && S.tab === 'coin' && S.unrolled) COIN.refresh();
+  }
+  // ---------- the Master of Coin (coin.js): a private planner that splits money as it comes in ----------
+  let COIN = null;
+  function coinUI() {
+    if (COIN) return COIN;
+    COIN = window.MasterOfCoin({
+      root: $('mc'), store: S.store, esc, fmt, sym, toast,
+      jars: () => S.hoards, currentJar: () => S.id,
+      // your own coins in a jar (in minus out), its goal and party size, from the copy on this phone when there is one
+      async jarInfo(id) {
+        const d = id === S.id && S.data ? S.data : await S.store.load(id, { fast: true });
+        if (!d) throw new Error('That jar is gone.');
+        const mine = d.entries.filter(e => e.user_id === S.uid).reduce((a, e) => a + e.amount, 0);
+        return { name: d.hoard.name, mine, goal: Number(d.hoard.goal) || 0, members: (d.members || []).length || 1, cur: d.hoard.currency };
+      },
+      // dropping the hoard's share into a jar is an ordinary entry, so the party sees it (and it queues offline)
+      async drop(id, amount, note) {
+        const v = Math.round(amount * 100) / 100;
+        const en = await S.store.addEntry(id, v, String(note || '').slice(0, 80), '');
+        S.store.notify(id, 'entry', en.id); SFX.clink();
+        if (id === S.id) { coinDrop(); setTimeout(hop, 700); await refresh({ keepSay: true }); }
+        return en;
+      }
+    });
+    return COIN;
   }
   let rT; const soon = () => { clearTimeout(rT); rT = setTimeout(() => refresh({ keepSay: true }).catch(() => { }), 400); };
-  async function open(id) {
+  async function open(id, o = {}) {
     if (S.unsub) { S.unsub(); S.unsub = null; }
     S.id = id; S.data = null; S.sky = null; $('cErr').textContent = ''; $('amt').value = ''; $('note').value = ''; S.dir = 1; S.filter = 'all'; S.shown = 30; S.reason = ''; S.openEntry = null; S.goalHit = false; S.splitAskedOnce = false;
     try { localStorage.setItem('coin-hoard-last', id); } catch (e) { }
-    await refresh();
+    await refresh({ fast: o.fast });
     if (!S.data) return;
-    show('app'); window.scrollTo(0, 0); luteHint(); maybeGuide(); if (S.tab === 'settings' || S.tab === 'debts' || S.tab === 'tavern') sectionData();
+    show('app'); window.scrollTo(0, 0); luteHint(); maybeGuide(); sayLater(); if (S.tab === 'settings' || S.tab === 'debts' || S.tab === 'tavern') sectionData();
     pendingBill();
     S.unsub = S.store.subscribe(id, soon);
   }
+  function sayLater() { if (S.later && $('title').hidden && $('boot').hidden) { const m = S.later; S.later = ''; setTimeout(() => toast(m), 600); } }
   function show(which) { ['boot', 'welcome', 'app'].forEach(s => { $(s).hidden = s !== which; }); }
 
   /* ---------- welcome ---------- */
@@ -1168,7 +1210,7 @@
   function renderNow() {
     const t = M.kind === 'local' ? M.tracks[M.i] : null;
     const bd = M.kind === 'bard';
-    $('npLabel').textContent = bd ? 'The bard is playing' : M.kind ? 'Now on the lute' : 'Bard’s corner';
+    $('npLabel').textContent = bd ? (BD.paused ? 'The bard is resting' : 'The bard is playing') : M.kind ? 'Now on the lute' : 'Bard’s corner';
     $('npTitle').textContent = bd ? (BD.info ? BD.info.title : 'Tuning up…') : t ? t.name : M.kind === 'embed' ? M.title : 'Pick a tune';
     $('npSub').textContent = bd ? (BD.info ? BD.info.sub : 'Making up a tune') : t ? `Your songs · ${M.i + 1} of ${M.tracks.length}` : M.kind === 'embed' ? (M.title === 'Spotify' ? 'From Spotify' : 'From YouTube') : 'Let the bard play, or pick your own songs';
     $('npLocal').hidden = M.kind !== 'local'; $('npStop').hidden = !M.kind;
@@ -1233,7 +1275,7 @@
   /* ---------- the improvising bard: a medieval band made up live in bard.js, no files, works offline ---------- */
   const BAND = [['lyre', 'Lyre'], ['lute', 'Lute'], ['dulcimer', 'Dulcimer'], ['ocarina', 'Ocarina'], ['recorder', 'Recorder'], ['gurdy', 'Hurdy-gurdy'], ['drum', 'Drums']];
   const HOUR = { day: 'lively', dusk: 'gentle', night: 'night' };
-  const BD = { band: null, ctx: null, info: null, mood: store('hoardling-bard-mood') || 'auto', inst: {} };
+  const BD = { band: null, ctx: null, el: null, dest: null, info: null, paused: false, mood: store('hoardling-bard-mood') || 'auto', inst: {} };
   try { BD.inst = JSON.parse(store('hoardling-bard-band') || '{}') || {}; } catch (e) { BD.inst = {}; }
   const bandOn = k => BD.inst[k] !== false;
   const bandInst = () => Object.fromEntries(BAND.map(([k]) => [k, bandOn(k)]));
@@ -1243,27 +1285,79 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC || !window.Bard) return null;
     BD.ctx = new AC();
-    BD.band = Bard.create(BD.ctx, BD.ctx.destination, { autoMood: hourMood, names: () => (S.data ? [S.data.hoard.pet_name] : []) });
-    BD.band.onsong = info => { BD.info = info; if (M.kind === 'bard') renderNow(); };
+    // The bard plays through a hidden <audio> element, not straight to the speakers. Phones treat that like a music
+    // app: he keeps playing with the screen off, and the lock screen shows his tune with play, pause and stop.
+    try {
+      if (BD.ctx.createMediaStreamDestination && 'srcObject' in HTMLMediaElement.prototype) {
+        BD.dest = BD.ctx.createMediaStreamDestination(); BD.el = new Audio(); BD.el.srcObject = BD.dest.stream;
+        BD.el.hidden = true; BD.el.setAttribute('aria-hidden', 'true'); document.body.appendChild(BD.el);
+        // the phone paused him (a call came in, headphones unplugged, another app started playing)
+        BD.el.addEventListener('pause', () => { if (BD.band && BD.band.playing && !BD.quiet) pauseBard(); });
+      }
+    } catch (e) { BD.dest = null; BD.el = null; }
+    BD.band = Bard.create(BD.ctx, BD.dest || BD.ctx.destination, { autoMood: hourMood, names: () => (S.data ? [S.data.hoard.pet_name] : []) });
+    BD.band.onsong = info => { BD.info = info; bardSession(); if (M.kind === 'bard') renderNow(); };
     return BD.band;
+  }
+  // start the hidden player; if the browser won't, fall back to playing straight to the speakers
+  async function bardOut() {
+    if (!BD.el) return;
+    try { await BD.el.play(); }
+    catch (e) { BD.el = null; BD.band.dest = BD.ctx.destination; }
+  }
+  // what the lock screen and the phone's media controls show and do
+  function bardSession() {
+    if (!('mediaSession' in navigator) || M.kind !== 'bard') return;
+    const ms = navigator.mediaSession;
+    try {
+      ms.metadata = new MediaMetadata({ title: BD.info ? BD.info.title : 'The bard is tuning up…', artist: 'The bard · Hoardling', album: BD.info ? BD.info.sub : 'Made up on the spot',
+        artwork: [{ src: 'art3d/lyre.webp', sizes: '256x470', type: 'image/webp' }, { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
+      ms.playbackState = BD.paused ? 'paused' : 'playing';
+    } catch (e) { }
+    [['play', () => resumeBard()], ['pause', () => pauseBard()], ['stop', () => stopAll()], ['nexttrack', () => { if (BD.band) { BD.band.next(); if (BD.paused) resumeBard(); } }], ['previoustrack', null], ['seekbackward', null], ['seekforward', null]]
+      .forEach(([a, f]) => { try { ms.setActionHandler(a, f); } catch (e) { } });
   }
   async function playBard() {
     const b = bardBand();
     if (!b) { $('mErr').textContent = 'This browser can’t play the bard’s music.'; return; }
     audio.pause(); $('dEmbed').innerHTML = ''; $('mErr').textContent = '';
     try { await BD.ctx.resume(); } catch (e) { }
-    b.set({ mood: BD.mood, inst: bandInst() }); BD.info = null; b.start();
-    M.kind = 'bard'; setMusic(true); renderNow(); renderList(); renderBard();
+    await bardOut();
+    b.set({ mood: BD.mood, inst: bandInst() }); BD.info = null; BD.paused = false; b.start();
+    M.kind = 'bard'; setMusic(true); bardSession(); renderNow(); renderList(); renderBard();
   }
-  function stopBard() { if (BD.band && BD.band.playing) BD.band.stop(); }
+  function pauseBard() {
+    if (!BD.band || !BD.band.playing) return;
+    BD.band.pause(); BD.paused = true;
+    if (BD.el) { BD.quiet = true; setTimeout(() => { BD.el && BD.el.pause(); BD.quiet = false; }, 400); }   // after the fade
+    setMusic(false); bardSession(); renderNow(); renderBard();
+  }
+  async function resumeBard() {
+    if (!BD.band || M.kind !== 'bard' || BD.band.playing) return;
+    try { await BD.ctx.resume(); } catch (e) { }
+    await bardOut();
+    BD.paused = false; BD.band.resume();
+    setMusic(true); bardSession(); renderNow(); renderBard();
+  }
+  function stopBard() {
+    if (!BD.band) return;
+    if (BD.band.playing || BD.paused) BD.band.stop();
+    BD.paused = false;
+    if (BD.el) { BD.quiet = true; setTimeout(() => { BD.el && BD.el.pause(); BD.quiet = false; }, 400); }
+    if ('mediaSession' in navigator && M.kind === 'bard') { try { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } catch (e) { } }
+  }
+  // with the screen off, phones run timers less often, so the bard plans further ahead
+  document.addEventListener('visibilitychange', () => { if (BD.band) BD.band.ahead = document.hidden ? 6 : 1.6; });
   function renderBard() {
     const on = M.kind === 'bard';
     $('bdPlay').textContent = on ? 'Let the bard rest' : 'Let the bard play'; $('bdPlay').setAttribute('aria-pressed', on);
+    $('bdPause').hidden = !on; $('bdPause').textContent = BD.paused ? 'Play on' : 'Pause';
     $('bdMood').querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mood === BD.mood));
     $('bdInst').innerHTML = BAND.map(([k, n]) => `<button type="button" data-inst="${k}" aria-pressed="${bandOn(k)}">${n}</button>`).join('');
     $('bdHour').textContent = BD.mood === 'auto' ? `By the hour, he plays lively tunes by day, gentle ones at dusk and soft ones at night (right now: ${hourMood()}).` : '';
   }
   $('bdPlay').onclick = () => (M.kind === 'bard' ? stopAll() : playBard());
+  $('bdPause').onclick = () => (BD.paused ? resumeBard() : pauseBard());
   $('bdMood').onclick = e => {
     const b = e.target.closest('[data-mood]'); if (!b) return;
     BD.mood = b.dataset.mood; store('hoardling-bard-mood', BD.mood);
@@ -1298,7 +1392,7 @@
   function bgmFade(to, sec) { const g = BGM.gain.gain, t = BGM.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(to, t + sec); }
   let bgmBusy = false;
   async function bgmUpdate() {
-    const on = BGM.want && !S.music && !document.hidden;
+    const on = BGM.want && !S.music && !document.hidden && !BD.paused;   // a paused bard still counts as music
     $('bgmBtn').setAttribute('aria-pressed', BGM.want); $('bgmSwitch').checked = BGM.want; $('bgmSwitch2').checked = BGM.want;
     if (!on) { if (BGM.src) { bgmFade(0, .6); clearTimeout(BGM.sT); BGM.sT = setTimeout(() => { if (!(BGM.want && !S.music && !document.hidden)) BGM.ctx.suspend().catch(() => { }); }, 700); } return; }
     if (bgmBusy) return; bgmBusy = true;
@@ -1740,7 +1834,7 @@
     let gone = false;
     const enter = () => {
       if (gone) return; gone = true; SFX.clink();
-      t.classList.add('out'); setTimeout(() => { t.hidden = true; t.classList.remove('out', 'formy'); $('tStage').innerHTML = ''; $('tAcct').innerHTML = ''; document.documentElement.classList.remove('title-on'); }, 720);
+      t.classList.add('out'); setTimeout(() => { t.hidden = true; sayLater(); t.classList.remove('out', 'formy'); $('tStage').innerHTML = ''; $('tAcct').innerHTML = ''; document.documentElement.classList.remove('title-on'); }, 720);
       document.removeEventListener('keydown', key);
     };
     const key = e => {
@@ -1769,7 +1863,7 @@
       S.store = window.makeStore();
       S.uid = await S.store.init(); loadStep(35, 'Counting the coins…'); watchTabs();
       if (S.store.onStatus) { S.store.onStatus(netStatus); netStatus(S.store.status(), {}); }
-      S.hoards = await S.store.listHoards(); loadStep(55, 'Waking your pet…');
+      S.hoards = await S.store.listHoards({ fast: true }); loadStep(55, 'Waking your pet…');
     } catch (e) {
       const m = String(e.message || e);
       $('bootMsg').textContent = /anonymous/i.test(m) ? 'Guest sign-ins are switched off in Supabase. Turn on “Allow anonymous sign-ins” (README, step 1).' : 'Couldn’t reach the hoard. Check your internet connection, then try again.';
@@ -1792,11 +1886,11 @@
     let last = null; try { last = localStorage.getItem('coin-hoard-last'); } catch (e) { }
     const id = (S.hoards.find(h => h.id === q.get('hoard')) || S.hoards.find(h => h.id === last) || S.hoards[0] || {}).id;
     if (id) {
-      try { await open(id); } catch (e) { show('boot'); $('bootMsg').textContent = 'Couldn’t load your hoard. ' + e.message; $('bootRetry').hidden = false; clearInterval(tipTimer); return; }
+      try { await open(id, { fast: true }); } catch (e) { show('boot'); $('bootMsg').textContent = 'Couldn’t load your hoard. ' + e.message; $('bootRetry').hidden = false; clearInterval(tipTimer); return; }
       $('boot').hidden = false; loadStep(78, 'Setting the table…');  // stay on the loading screen until the room's pictures are in
       await picturesReady(); await loadMinimum(); loadStep(100, 'Ready!'); clearInterval(tipTimer); await sleep(350);
       $('boot').hidden = true;
-      if (wantTitle) showTitle();
+      if (wantTitle) showTitle(); else sayLater();
       if (q.get('do') === 'add') setTimeout(() => $('amt').focus(), 300);
       if (q.get('do') === 'feed') setTimeout(() => care('feed'), 600);
       if (S.tab === 'stats') renderStats();

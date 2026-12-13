@@ -4,6 +4,37 @@ All notable changes to Hoardling are listed here, newest first. Version numbers 
 
 The `sw.js` cache name for each release is in brackets. Raise it whenever app files change, so installed copies update.
 
+## [1.6.0] - 2026-12-14 (`hoardling-v20`)
+
+The Master of Coin, a bard who keeps playing with the screen off, and an app that opens instantly and does more offline. Includes a database update, `supabase/v7-coin.sql`.
+
+### Added
+- **The Master of Coin.** A new scroll on the shelf (💰) that splits money as it comes in, so you don't go broke before the next one. Tell it how much came in and it covers your bills first, feeds your hoard, fills a rainy-day chest, and tells you how much is safe to spend each day until the next pay. Only you can see it.
+  - **Four situations:** Working (a salary), Student (allowance or baon), Between jobs (no regular income: it makes the money you have last, and your hoard rests), and Freelance (client payments go into a holding pouch that pays you a steady salary, so good months cover lean ones).
+  - **Bills first, but smarter:** anything due before the next pay is covered in full; bigger bills due later get a share each payday, so they never land on one paycheck. If money is short, it says plainly what's short.
+  - **Three kinds of needs:** *day to day* (fare, lunch: about how much a day), *bills that vary* (electricity, water: about how much, with a 15% cushion), and *fixed* or *one-time* costs with their due dates.
+  - **One-tap logging** under Today: the usual amount, **Walked · ₱0** or **Skipped · ₱0**, or another amount when a driver overcharges. When a varying bill arrives, type the real amount: if it's lower, the rest is a leftover; if it's higher, the difference comes out of spending money.
+  - **✨ Leftovers:** what you didn't spend on day-to-day needs and what's left from cheaper bills add up, ready to sweep into your jar in one tap.
+  - **It learns:** after about five days of logging it suggests a better daily amount ("You usually spend about ₱46 a day on fare, not ₱60"), and it plans varying bills from the average of your last three.
+  - **Two ways to save:** a set amount every time (enough to reach your goal on time, never less than your chosen percent, and a bit extra on a big payday), or **save what's left** (nothing up front; your hoard grows from leftovers). Extra money such as a gift or bonus goes half to the hoard.
+  - **Drops into a real jar:** the hoard's share can go straight into one of your jars as an ordinary entry your party sees, or wait under "Ready for the jar" until you have the money in hand.
+  - **A first-time walkthrough** asks seven short questions (where your coins come from, when you get paid, your needs, your goal, your daily minimum, then how it splits). "How does this work?" replays it, and everything can be changed later in the **Treasury book**. A **Coin log** keeps what came in and where it went.
+  - The welcome guide has a new step for it.
+  - Works offline like the rest of the app. Your plan is kept on the phone and synced; if you use two phones, the newest change wins.
+- **The bard plays with the screen off.** Lock your phone and the band keeps playing. The lock screen and notification shade show the tune's name with **play, pause, skip and stop** buttons, and so do headphones and car controls. There's a new **Pause** button in Bard's corner, and pausing picks up from the bar where it stopped.
+- **Syncs after you close the app.** Changes made offline are sent by the phone once the connection is back, even if Hoardling is closed (Android, through Background Sync). Next time you open it, a message says what was sent while it was closed.
+- **More works offline:** renaming yourself, and logging, deleting and confirming Tavern tab payments. They wait in the queue like coins do.
+- **"A new version of Hoardling is ready"** with an **Update** button, instead of updates only showing up on the next launch.
+
+### Changed
+- **Opens instantly.** The app shows the copy saved on the phone straight away, then updates it quietly in the background, so a slow connection no longer means a blank wait. A friend's new coins appear a moment later.
+- After it starts, the app saves every jar you're in (not just the one you open), your debt book, tavern tabs and Master of Coin for offline use. A jar saved in the last 6 hours isn't downloaded again, and the copies of jars you've left are removed.
+- The app asks the phone not to clear its offline copy when space runs low (installed apps usually get this by themselves).
+- Your sign-in is also kept where the phone's background sync can use it, so nobody is signed out by the change.
+- The Offline badge says when the saved copy was last updated.
+- The shelf has nine scrolls: one long shelf on computers, three shelves of three on phones.
+- Database (`supabase/v7-coin.sql`): a private `coin_books` table (one row per person, only readable and changeable by its owner, size-limited, and an older offline change can't overwrite a newer one), and the phone may choose a Tavern tab payment's id so one sent twice is saved once.
+
 ## [1.5.0] - 2026-12-13 (`hoardling-v19`)
 
 Hoardling works offline, a band for the bard, a title screen that stays put, and a scroll shelf that keeps up with you. Includes a database update, `supabase/v6-offline.sql` (already applied to the Hoardling project).

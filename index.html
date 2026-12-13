@@ -54,7 +54,7 @@
     <div class="t-acctbox" id="tAcct"></div>
     <p class="t-hint" id="tHint">or tap anywhere</p>
   </div>
-  <p class="t-ver">Version 1.5.0</p>
+  <p class="t-ver">Version 1.6.0</p>
 </section>
 
 <section id="welcome" class="welcome" hidden>
@@ -118,7 +118,7 @@
       <div class="brow"><label class="switch"><input type="checkbox" id="bgmSwitch" checked><span>Tavern music when nothing else plays</span></label><button class="ghost danger" id="npStop" type="button" hidden>Stop</button></div>
       <div class="pills" role="tablist" aria-label="Music source"><button role="tab" type="button" data-src="bard" aria-selected="true">The bard</button><button role="tab" type="button" data-src="files" aria-selected="false">Your songs</button><button role="tab" type="button" data-src="youtube" aria-selected="false">YouTube</button><button role="tab" type="button" data-src="spotify" aria-selected="false">Spotify</button></div>
       <div class="msrc" id="src-bard">
-        <div class="band-top"><button class="btn band-go" id="bdPlay" type="button">Let the bard play</button>
+        <div class="band-top"><button class="btn band-go" id="bdPlay" type="button">Let the bard play</button><button class="btn ghost" id="bdPause" type="button" hidden>Pause</button>
           <div class="band-moods" id="bdMood" role="group" aria-label="Mood"><button type="button" data-mood="auto" aria-pressed="true">By the hour</button><button type="button" data-mood="lively" aria-pressed="false">Lively</button><button type="button" data-mood="gentle" aria-pressed="false">Gentle</button><button type="button" data-mood="night" aria-pressed="false">Night</button></div></div>
         <p class="lbl">The band</p>
         <div class="band-inst" id="bdInst" role="group" aria-label="Instruments"></div>
@@ -155,6 +155,7 @@
     <button role="tab" data-tab="ledger" aria-selected="true">Ledger</button>
     <button role="tab" data-tab="party" aria-selected="false">Party</button>
     <button role="tab" data-tab="goals" aria-selected="false">Goals</button>
+    <button role="tab" data-tab="coin" aria-selected="false">Master of Coin</button>
     <button role="tab" data-tab="stats" aria-selected="false">Stats</button>
     <button role="tab" data-tab="debts" aria-selected="false">Debts</button>
     <button role="tab" data-tab="tavern" aria-selected="false">Tavern tab</button>
@@ -209,6 +210,8 @@
     <h2 class="mt">Badges</h2>
     <div class="badges" id="badges"></div>
   </div>
+
+  <div class="panel" id="p-coin" hidden><div class="mc" id="mc"></div></div>
 
   <div class="panel" id="p-stats" hidden>
     <div class="phead"><h2>Stats</h2></div>
@@ -318,6 +321,7 @@
 <script src="art.js"></script>
 <script src="store.js"></script>
 <script src="bard.js"></script>
+<script src="coin.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

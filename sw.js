@@ -1,6 +1,6 @@
 /* Offline cache for Hoardling. Bump VERSION when you change app files. */
-const VERSION = 'hoardling-v19';
-const SHELL = ['./', './index.html', './styles.css', './art3d/parts.js', './art.js', './store.js', './bard.js', './app.js', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './art3d/scroll-closed.webp', './art3d/scroll-knob.webp', './art3d/scroll-body.webp', './art3d/scroll-bow.webp'];
+const VERSION = 'hoardling-v20';
+const SHELL = ['./', './index.html', './styles.css', './art3d/parts.js', './art.js', './store.js', './bard.js', './coin.js', './app.js', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './art3d/scroll-closed.webp', './art3d/scroll-knob.webp', './art3d/scroll-body.webp', './art3d/scroll-bow.webp'];
 
 // everything else the app needs (the Supabase library, the title font, all the creatures, the tavern at every hour,
 // the tavern tune), saved too so the app works fully offline from its first visit. A missing file here never stops the app from installing.
@@ -54,3 +54,95 @@ self.addEventListener('notificationclick', e => {
     return self.clients.openWindow(url);
   }));
 });
+
+/* ---------- sending changes made offline, even after the app is closed ----------
+   When a change is queued offline, the app asks the phone for a "sync" once the connection is back (Background Sync,
+   Android). If a Hoardling window is open, it's told to send them itself. If none is, the service worker sends them
+   straight to Supabase, using the sign-in and queue the app keeps in IndexedDB (same names as store.js). */
+const kv = (mode, fn) => new Promise((ok, no) => {
+  const r = indexedDB.open('hoardling', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onerror = () => no(r.error);
+  r.onsuccess = () => { const t = r.result.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); };
+});
+const kvGet = k => kv('readonly', s => s.get(k));
+const kvSet = (k, v) => kv('readwrite', s => s.put(v, k));
+const withLock = f => (self.navigator.locks && self.navigator.locks.request ? self.navigator.locks.request('hoardling-outbox', f) : f());
+
+self.addEventListener('sync', e => { if (e.tag === 'hoardling-outbox') e.waitUntil(syncOutbox()); });
+
+async function syncOutbox() {
+  const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (wins.length) { wins.forEach(w => w.postMessage({ type: 'hoardling-sync' })); return; }   // the app is open: it sends them
+  return withLock(sendAll);
+}
+
+async function sendAll() {
+  const cfg = await kvGet('cfg'); if (!cfg) return;
+  let raw = await kvGet('auth:' + cfg.authKey); if (!raw) return;
+  let ses = JSON.parse(raw); ses = ses.currentSession || ses;
+  const uid = ses.user && ses.user.id; if (!uid) return;
+  let box = (await kvGet(uid + ':outbox')) || [];
+  if (!box.length) return;
+
+  // an expired sign-in is refreshed here only because no Hoardling window is open (two refreshing at once signs you out)
+  if (!ses.expires_at || ses.expires_at * 1000 < Date.now() + 60000) {
+    const r = await fetch(cfg.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: ses.refresh_token }) });
+    if (!r.ok) return;                                    // leave everything queued for the app
+    const fresh = await r.json();
+    if (!fresh.expires_at && fresh.expires_in) fresh.expires_at = Math.floor(Date.now() / 1000) + fresh.expires_in;
+    ses = fresh; await kvSet('auth:' + cfg.authKey, JSON.stringify(fresh));
+  }
+  const H = extra => ({ apikey: cfg.key, Authorization: 'Bearer ' + ses.access_token, 'Content-Type': 'application/json', ...extra });
+  const rest = (method, path, body, extra) => fetch(cfg.url + '/rest/v1/' + path, { method, headers: H({ Prefer: 'return=minimal', ...extra }), body: body ? JSON.stringify(body) : undefined });
+  const q = v => encodeURIComponent(v);
+  const SEND = {
+    addEntry: a => rest('POST', 'entries', { id: a.id, hoard_id: a.h, amount: a.amount, note: a.note, ...(a.tag ? { tag: a.tag } : {}), created_at: a.at }),
+    deleteEntry: a => rest('DELETE', 'entries?id=eq.' + q(a.id)),
+    addComment: a => rest('POST', 'comments', { id: a.id, hoard_id: a.h, entry_id: a.entry, body: a.body }),
+    deleteComment: a => rest('DELETE', 'comments?id=eq.' + q(a.id)),
+    react: a => a.on ? rest('POST', 'reactions', { hoard_id: a.h, entry_id: a.entry, emoji: a.emoji })
+      : rest('DELETE', `reactions?entry_id=eq.${q(a.entry)}&user_id=eq.${q(uid)}&emoji=eq.${q(a.emoji)}`),
+    care: a => rest('POST', 'rpc/care_for', { h: a.h, kind: a.kind }),
+    addDebt: a => rest('POST', 'debts', { id: a.id, name: a.name, note: a.note || '', currency: a.currency }),
+    addDebtEntry: a => rest('POST', 'debt_entries', { id: a.id, debt_id: a.debt, kind: a.kind, amount: a.amount, note: a.note || '', ...(a.when ? { created_at: a.when } : {}) }),
+    deleteDebtEntry: a => rest('DELETE', 'debt_entries?id=eq.' + q(a.id)),
+    deleteDebt: a => rest('DELETE', 'debts?id=eq.' + q(a.id)),
+    rename: a => rest('PATCH', `members?hoard_id=eq.${q(a.h)}&user_id=eq.${q(uid)}`, { display_name: a.name }),
+    addTabPayment: a => rest('POST', 'tab_payments', { id: a.id, tab_id: a.tab, person_id: a.person, amount: a.amount, note: a.note || '' }),
+    deleteTabPayment: a => rest('DELETE', 'tab_payments?id=eq.' + q(a.id)),
+    confirmTabPayment: a => rest('PATCH', 'tab_payments?id=eq.' + q(a.id), { confirmed: true }),
+    saveBook: a => rest('POST', 'coin_books?on_conflict=user_id', { user_id: uid, book: a.book, updated_at: a.at }, { Prefer: 'return=minimal,resolution=merge-duplicates' })
+  };
+  const deps = (id, it) => it.a.entry === id || it.a.debt === id || (it.a.id === id && it.op !== 'addEntry' && it.op !== 'addDebt');
+  const notes = (await kvGet(uid + ':notices')) || { synced: 0, rejected: [] };
+  try {
+    while (box.length) {
+      const it = box[0];
+      if (!SEND[it.op]) break;                            // something this version doesn't know: leave it for the app
+      let r = await SEND[it.op](it.a);                    // a network failure throws: the phone tries the sync again later
+      let ok = r.ok, err = null;
+      if (!ok) { try { err = await r.json(); } catch (e) { err = {}; } }
+      // a database without the newest update may not let the phone choose a tavern payment's id: send it without
+      if (!ok && err.code === '42501' && it.op === 'addTabPayment') {
+        r = await rest('POST', 'tab_payments', { tab_id: it.a.tab, person_id: it.a.person, amount: it.a.amount, note: it.a.note || '' });
+        ok = r.ok; if (!ok) { try { err = await r.json(); } catch (e) { err = {}; } }
+      }
+      if (!ok && (err.code === '23505')) ok = true;      // it was already saved (sent twice on a bad connection)
+      if (!ok && it.op === 'saveBook' && (err.code === 'PGRST205' || err.code === '42P01')) ok = true;   // no v7 update yet: the book stays on the phone
+      if (!ok && (r.status === 401 || /jwt/i.test(err.message || ''))) break;                     // leave it for the app
+      if (!ok && (r.status >= 500 || /slow down/i.test(err.message || ''))) throw new Error('try later');
+      box.shift();
+      if (ok) {
+        notes.synced++;
+        (it.notify || []).forEach(n => fetch(cfg.url + '/functions/v1/notify', { method: 'POST', headers: H(), body: JSON.stringify({ hoard: n[0], type: n[1], ref: n[2], extra: n[3] }) }).catch(() => { }));
+      } else {
+        if (it.op === 'addEntry' || it.op === 'addDebt') box = box.filter(x => !deps(it.a.id, x));
+        if (it.op !== 'care') notes.rejected.push({ op: it.op, a: it.a, msg: err.message || 'The server said no.' });
+      }
+      await kvSet(uid + ':outbox', box);
+    }
+  } finally {
+    if (notes.synced || notes.rejected.length) await kvSet(uid + ':notices', notes);
+  }
+}

@@ -98,10 +98,12 @@
 
   function create(ctx, dest, opt) {
     opt = opt || {};
-    const band = { playing: false, onsong: null, mood: 'auto', inst: {} };
+    // ahead: how many seconds of music are planned in advance. The app raises it while the screen is off, when phones
+    // run timers less often, so the music never runs dry. dest: where the band plays (the app can change it).
+    const band = { playing: false, paused: false, onsong: null, mood: 'auto', inst: {}, ahead: 1.6, dest };
     MELODIC.concat(['gurdy', 'drum']).forEach(k => { band.inst[k] = true; });
     const cache = {};
-    let noise = null, room = null, waves = null, sess = null, timer = 0, song = null, next = 0, bar = 0, fresh = false;
+    let noise = null, room = null, waves = null, sess = null, timer = 0, song = null, next = 0, bar = 0, fresh = false, resumed = false, planned = [];
 
     const has = k => band.inst[k] !== false;
     const resolveMood = () => (band.mood === 'auto' ? (opt.autoMood && opt.autoMood()) || 'lively' : band.mood);
@@ -115,7 +117,7 @@
       const out = ctx.createGain(), mix = ctx.createGain(), comp = ctx.createDynamicsCompressor(), verb = ctx.createConvolver(), wet = ctx.createGain();
       comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 3; comp.attack.value = .01; comp.release.value = .25;
       verb.buffer = room; wet.gain.value = .22; mix.gain.value = .85;
-      mix.connect(comp); mix.connect(verb); verb.connect(wet); wet.connect(comp); comp.connect(out); out.connect(dest);
+      mix.connect(comp); mix.connect(verb); verb.connect(wet); wet.connect(comp); comp.connect(out); out.connect(band.dest);
       const bus = {};
       Object.keys(LEVEL).forEach(k => {
         const g = ctx.createGain(); g.gain.value = LEVEL[k];
@@ -319,8 +321,9 @@
         if (b % 2 === 1) pluck('dulcimer', midiOf(chord + 4, root + 12, mode), t + J(), .45);
         if (b % 4 === 3) [2, 1, 0].forEach((k, i) => pluck('dulcimer', midiOf(chord + k + 7, root, mode), t + (M.bar - 3 + i) * step, .38));
       }
-      // the hurdy-gurdy holds the drone for the whole section
-      if (has('gurdy') && b === 0) drone(root - 12, t, barLen * 8 - .2);
+      // the hurdy-gurdy holds the drone for the whole section (or what's left of it, after a pause)
+      if (has('gurdy') && (b === 0 || resumed)) drone(root - 12, t, barLen * (8 - b) - .2);
+      resumed = false;
       // drums
       if (has('drum') && M.drums) {
         if (M.drums === 'jig') {
@@ -344,21 +347,39 @@
       });
       sess.live = [];
     }
-    function scheduleUntil(until) { while (next < until) next += playBar(next); }
+    function scheduleUntil(until) {
+      while (next < until) {
+        const at = next, b = bar, sg = song;
+        next += playBar(next);
+        planned.push({ at, bar: b, song: sg }); if (planned.length > 24) planned.shift();
+      }
+    }
 
     band.set = o => {
       if (o.inst) Object.assign(band.inst, o.inst);
       if (o.mood && o.mood !== band.mood) { band.mood = o.mood; fresh = true; }
     };
-    band.start = () => {
+    band.start = (resume = false) => {
       if (band.playing) return;
-      sess = graph(); band.playing = true; song = null; fresh = false;
+      sess = graph(); band.playing = true; band.paused = false; fresh = false; planned = [];
+      if (!resume) song = null; else resumed = !!song;
       sess.out.gain.setValueAtTime(0, ctx.currentTime); sess.out.gain.linearRampToValueAtTime(1, ctx.currentTime + .4);
       next = ctx.currentTime + .12;
-      const tick = () => { if (band.playing) scheduleUntil(ctx.currentTime + 1.6); };
+      const tick = () => { if (band.playing) scheduleUntil(ctx.currentTime + band.ahead); };
       tick(); timer = setInterval(tick, 200);
     };
+    // pause: stop now, and remember the first bar that hadn't been heard yet, so resume() picks up from there
+    band.pause = () => {
+      if (!band.playing) return;
+      const now = ctx.currentTime, first = planned.find(p => p.at > now && p.song === song);
+      if (first) bar = first.bar;
+      band.stop(); band.paused = true;
+    };
+    band.resume = () => band.start(true);
+    // skip to a new tune at the next bar
+    band.next = () => { if (band.playing) fresh = true; else song = null; };
     band.stop = () => {
+      band.paused = false;
       if (!band.playing) return;
       band.playing = false; clearInterval(timer);
       const s = sess, now = ctx.currentTime;
